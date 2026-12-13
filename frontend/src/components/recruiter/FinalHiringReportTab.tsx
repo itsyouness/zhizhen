@@ -464,7 +464,11 @@ export default function FinalHiringReportTab({
   return (
     <div className="zp-final-report print-full-width space-y-5">
       {/* Top Action Strip (Hidden in Print) */}
-      <div className="no-print flex items-center justify-end">
+      <div className="zp-evidence-brief-heading no-print flex items-center justify-between gap-4">
+        <div>
+          <h1>{t("evidenceBriefTitle")} · <bdi>{session.candidate_name}</bdi></h1>
+          <p><bdi>{session.target_role}</bdi> · {t("reportIdLabel")}: {session.session_id.slice(0, 8).toUpperCase()}</p>
+        </div>
         <button
           type="button"
           onClick={() => window.print()}
@@ -475,9 +479,23 @@ export default function FinalHiringReportTab({
         </button>
       </div>
 
+      <section className="zp-brief-verdict zp-card no-print">
+        <div className="zp-brief-trust">
+          <ScoreRing score={evaluation.combined_trust_score} size={96} strokeWidth={8} tone="brand" />
+          <span>{t("scoreCombinedTrust")}</span>
+        </div>
+        <div className="zp-brief-verdict-text">
+          <span className="zp-meta">{t("finalRecommendationLabel")}</span>
+          <h2>{t(recMeta.labelKey)}</h2>
+          <p dir="auto">{evaluation.hiring_manager_verdict}</p>
+        </div>
+        <span className={`zp-status ${integRiskMeta.badgeCls}`}>{t(integRiskMeta.labelKey)}</span>
+      </section>
+
       {/* Certificate Header & Score Matrix */}
-      <section className="print-card rounded-xl border border-slate-200/90 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-7 dark:border-[#263145] dark:bg-[#131924]">
-        <div className="flex flex-col justify-between gap-4 border-b border-slate-200/80 pb-5 sm:flex-row sm:items-start print:flex-row print:items-start dark:border-[#263145]">
+      <section className="zp-brief-scorecard print-card rounded-xl border border-slate-200/90 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-7 dark:border-[#263145] dark:bg-[#131924]">
+        <h2 className="no-print">{t("evidenceBriefWeight")}</h2>
+        <div className="zp-certificate-meta flex flex-col justify-between gap-4 border-b border-slate-200/80 pb-5 sm:flex-row sm:items-start print:flex-row print:items-start dark:border-[#263145]">
           <div className="min-w-0 flex-1">
             <div className="mb-3 flex flex-wrap items-center gap-2.5">
               <ZhiZhenLogo variant="horizontal" size="sm" />
@@ -524,7 +542,7 @@ export default function FinalHiringReportTab({
 
         {/* Hiring Recommendation Banner */}
         <div
-          className={`mt-5 flex items-start gap-3.5 rounded-xl border p-5 ${recMeta.banner}`}
+          className={`zp-certificate-verdict mt-5 flex items-start gap-3.5 rounded-xl border p-5 ${recMeta.banner}`}
         >
           <div className="mt-0.5 shrink-0">{recMeta.icon}</div>
           <div>
@@ -548,7 +566,7 @@ export default function FinalHiringReportTab({
         </div>
 
         {/* 3-Column Score Matrix with Custom SVG Gauges */}
-        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3 print:grid-cols-3 print:gap-2.5">
+        <div className="zp-brief-score-grid mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3 print:grid-cols-3 print:gap-2.5">
           <div className="print-surface-subtle flex items-center justify-between gap-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-[#263348] dark:bg-[#0D131F]">
             <div className="min-w-0">
               <p className="print-text-muted text-[13px] font-medium text-slate-600 dark:text-slate-400">
@@ -561,6 +579,7 @@ export default function FinalHiringReportTab({
                 </span>
               </p>
             </div>
+            <div className="zp-brief-score-bar no-print" aria-hidden="true"><span style={{ width: `${session.audit_result.authenticity_score}%` }} /></div>
             <ScoreRing score={session.audit_result.authenticity_score} size={58} strokeWidth={5} />
           </div>
 
@@ -576,10 +595,11 @@ export default function FinalHiringReportTab({
                 </span>
               </p>
             </div>
+            <div className="zp-brief-score-bar no-print" aria-hidden="true"><span style={{ width: `${evaluation.task_score}%` }} /></div>
             <ScoreRing score={evaluation.task_score} size={58} strokeWidth={5} />
           </div>
 
-          <div className="print-surface-subtle flex items-center justify-between gap-4 rounded-xl border border-[#BBD2FF] bg-[#EFF4FF]/85 p-4 dark:border-[#2B436E] dark:bg-[#14223D]/80">
+          <div className="zp-certificate-trust print-surface-subtle flex items-center justify-between gap-4 rounded-xl border border-[#BBD2FF] bg-[#EFF4FF]/85 p-4 dark:border-[#2B436E] dark:bg-[#14223D]/80">
             <div className="min-w-0">
               <p className="print-text-muted text-[13px] font-semibold text-[#2B54D6] dark:text-[#93B4FF]">
                 {t("scoreCombinedTrust")}
@@ -613,6 +633,7 @@ export default function FinalHiringReportTab({
           </span>
         </div>
 
+        <p className="zp-brief-risk-note no-print">{t("evidenceBriefRisk")}</p>
         {/* 7-Card Integrity KPI Strip */}
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4 print:gap-2">
           <div className="print-surface-subtle rounded-lg border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-[#263145] dark:bg-[#0B0F17]">
@@ -951,15 +972,17 @@ export default function FinalHiringReportTab({
       </section>
 
       {/* Strengths & Gaps */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="zp-brief-cases grid grid-cols-1 gap-4 md:grid-cols-2">
         <section className="print-card rounded-lg border border-[#E5E7EB] bg-white p-5 dark:border-[#2A333E] dark:bg-[#1A2027]">
           <div className="mb-3 flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             <h2 className="print-text-dark text-sm font-semibold text-[#1F2937] dark:text-[#F3F4F6]">
-              {t("verifiedStrengthsTitle")}
+              <span className="no-print">{t("evidenceBriefCaseFor")}</span>
+              <span className="print-only">{t("verifiedStrengthsTitle")}</span>
             </h2>
           </div>
           <ul className="space-y-2 text-xs text-[#1F2937] dark:text-[#F3F4F6]">
+            {!evaluation.strengths.length && <li className="no-print">{t("evidenceBriefEmpty")}</li>}
             {evaluation.strengths.map((s, idx) => (
               <li key={idx} className="flex items-start gap-2">
                 <span className="zp-strength-bullet" aria-hidden="true">•</span>
@@ -975,10 +998,12 @@ export default function FinalHiringReportTab({
           <div className="mb-3 flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-red-600 dark:text-red-400" />
             <h2 className="print-text-dark text-sm font-semibold text-[#1F2937] dark:text-[#F3F4F6]">
-              {t("gapsAndRisksTitle")}
+              <span className="no-print">{t("evidenceBriefCaseAgainst")}</span>
+              <span className="print-only">{t("gapsAndRisksTitle")}</span>
             </h2>
           </div>
           <ul className="space-y-2 text-xs text-[#1F2937] dark:text-[#F3F4F6]">
+            {!evaluation.gaps_and_red_flags.length && <li className="no-print">{t("evidenceBriefEmpty")}</li>}
             {evaluation.gaps_and_red_flags.map((g, idx) => (
               <li key={idx} className="flex items-start gap-2">
                 <span className="zp-gap-bullet" aria-hidden="true">•</span>
@@ -1037,7 +1062,32 @@ export default function FinalHiringReportTab({
       </section>
 
       {/* Resume Claim Archive Table */}
-      <section className="print-card rounded-lg border border-[#E5E7EB] bg-white p-5 dark:border-[#2A333E] dark:bg-[#1A2027]">
+      <section className="zp-brief-evidence zp-card no-print">
+        <h2>{t("evidenceBriefClaims")}</h2>
+        <div className="zp-brief-table-scroll">
+          <table>
+            <thead><tr>
+              <th scope="col">{t("evidenceBriefQuote")}</th>
+              <th scope="col">{t("evidenceBriefFinding")}</th>
+              <th scope="col">{t("evidenceBriefVerdict")}</th>
+            </tr></thead>
+            <tbody>
+              {session.audit_result.claims.map((claim) => {
+                const badge = CLAIM_BADGE[claim.status];
+                const label = claim.status === "verified" ? "evidenceBriefSupported"
+                  : claim.status === "needs_probing" ? "evidenceBriefUnknown" : badge.key;
+                return <tr key={claim.id}>
+                  <td><bdi>{claim.verbatim_quote ? `“${claim.verbatim_quote}”` : t("evidenceBriefEmpty")}</bdi></td>
+                  <td><bdi>{claim.reasoning || t("evidenceBriefEmpty")}</bdi></td>
+                  <td><span className={`zp-status ${badge.cls}`}>{t(label)}</span><small>{t("evidenceBriefSource")}</small></td>
+                </tr>;
+              })}
+              {!session.audit_result.claims.length && <tr><td colSpan={3}>{t("evidenceBriefEmpty")}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section className="zp-brief-print-archive print-card rounded-lg border border-[#E5E7EB] bg-white p-5 dark:border-[#2A333E] dark:bg-[#1A2027]">
         <h2 className="print-text-dark mb-3 text-sm font-semibold text-[#1F2937] dark:text-[#F3F4F6]">
           {t("claimsAppendixTitle")}
         </h2>

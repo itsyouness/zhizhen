@@ -65,7 +65,7 @@ export default function ZhiZhenLogo({
   return (
     <div className={`inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap select-none ${className}`}>
       <img
-        src={isOnBlue ? "/zhizhen-mark-on-blue.png" : "/zhizhen-mark.png"}
+        src="/zhizhen-mark.png"
         alt="职真 ZhiZhen"
         width={markPx}
         height={markPx}

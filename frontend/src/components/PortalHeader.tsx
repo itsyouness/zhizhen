@@ -1,7 +1,7 @@
 "use client";
 import React, { useState } from "react";
 import Link from "next/link";
-import { Clock, Loader2, Moon, Search, Send, Sun, X } from "lucide-react";
+import { Clock, Loader2, MoonStar, Search, Send, Sun, X } from "lucide-react";
 import ZhiZhenLogo from "@/components/ZhiZhenLogo";
 import { useLanguage } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme";
@@ -24,6 +24,19 @@ export default function PortalHeader({portal, candidateRoleTitle, timerControls=
   const showSearch = portal==="recruiter" && typeof onSearch==="function";
   const handleSearchChange = (value: string) => { setSearchText(value); onSearch?.(value); };
   const handleClearSearch = () => { setSearchText(""); onSearch?.(""); };
+  const handleLanguageChange = (next: typeof language) => {
+    if (next === language) return;
+    setLanguage(next);
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.querySelectorAll(".zp-hero-copy, .zp-workbench, .zp-candidate main, .zp-candidate-receipt-main").forEach((region) => {
+      region.getAnimations().find((animation) => animation.id === "language-fade")?.cancel();
+      const fade = region.animate([{ opacity: .78 }, { opacity: 1 }], {
+        duration: reduceMotion ? 100 : 180,
+        easing: "ease-out",
+      });
+      fade.id = "language-fade";
+    });
+  };
   const brand = (
     <ZhiZhenLogo
       variant="horizontal"
@@ -36,11 +49,24 @@ export default function PortalHeader({portal, candidateRoleTitle, timerControls=
     <div className="zp-nav-bar"><div className="zp-nav-inner">
       {portal==="recruiter" ? <Link href="/recruiter" className="zp-brand-link">{brand}</Link> : brand}
       <div className="zp-nav-tools">
-        <div role="group" aria-label={t("langSwitchAria")} className="zp-language">
-          <button type="button" aria-pressed={language==="zh"} onClick={()=>setLanguage("zh")}>中文</button>
-          <button type="button" aria-pressed={language==="en"} onClick={()=>setLanguage("en")}>English</button>
+        <div role="group" aria-label={t("langSwitchAria")} className="zp-language notranslate" data-language={language} translate="no">
+          <span className="zp-language-thumb" aria-hidden="true" />
+          <button type="button" lang="zh-CN" aria-pressed={language==="zh"} onClick={()=>handleLanguageChange("zh")}>中文</button>
+          <button type="button" lang="en" aria-pressed={language==="en"} onClick={()=>handleLanguageChange("en")}>English</button>
         </div>
-        <button type="button" className="zp-theme" onClick={toggleTheme} aria-label={t(theme==="light"?"switchDark":"switchLight")} title={t(theme==="light"?"switchDark":"switchLight")}>{theme==="light"?<Moon/>:<Sun/>}</button>
+        <button
+          type="button"
+          className="zp-theme"
+          role="switch"
+          aria-checked={theme === "dark"}
+          aria-label={t(theme === "light" ? "switchDark" : "switchLight")}
+          title={t(theme === "light" ? "switchDark" : "switchLight")}
+          onClick={toggleTheme}
+        >
+          <Sun aria-hidden="true" className="zp-theme-sun" />
+          <MoonStar aria-hidden="true" className="zp-theme-moon" />
+          <span className="zp-theme-thumb" aria-hidden="true" />
+        </button>
       </div>
     </div></div>
     {showSearch && <div className="zp-hero-band"><div className="zp-hero-inner">

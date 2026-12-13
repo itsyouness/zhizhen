@@ -1333,7 +1333,7 @@ export default function CandidateAssessmentRoom({
         <div className="candidate-screen-content flex min-h-screen flex-col bg-[#F6F8FB] dark:bg-[#0B0F17]">
           <PortalHeader portal="candidate" />
           <main className="flex flex-1 items-center justify-center p-5">
-            <div className="w-full max-w-lg rounded-xl border border-slate-200/90 bg-white p-9 text-center shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:border-[#263145] dark:bg-[#131924]">
+            <div className="zp-candidate-receipt w-full max-w-lg rounded-xl border border-slate-200/90 bg-white p-9 text-center shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:border-[#263145] dark:bg-[#131924]">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
                 <CheckCircle2
                   style={{ width: 36, height: 36 }}
@@ -1408,7 +1408,7 @@ export default function CandidateAssessmentRoom({
               </section>
 
               <section className="zp-welcome-card zp-welcome-static">
-                <div className="flex w-full items-center justify-between gap-4">
+                <div className="zp-welcome-identity flex w-full items-center justify-between gap-4">
                   <div className="min-w-0">
                     <ZhiZhenLogo variant="horizontal" size="md" />
                     <p className="zp-welcome-name"><bdi>{session.candidate_name}</bdi></p>

@@ -333,11 +333,24 @@ export default function EvidenceAuditTab({
           </button>)}</div>
         </div>
         <div className="zp-claims-list">{filteredClaims.map(claim=>{const selected=claim.id===selectedClaimId,style=STATUS_STYLE[claim.status];return <article className={`zp-claim ${selected?"is-selected":""}`} key={claim.id}>
-          <div className="zp-claim-meta"><span className={`zp-status ${style.badgeCls}`}>{t(style.labelKey)}</span><span>{t(CATEGORY_KEYS[claim.category])}</span>
-            {!matchedClaimIds.has(claim.id)&&<span>{t("approxMatchTag")}</span>}<span className="zp-claim-id">{claim.id}</span></div>
-          <button type="button" className="zp-claim-title" aria-pressed={selected} onClick={()=>setSelectedClaimId(claim.id)}><bdi>{claim.claim_summary}</bdi></button>
-          <blockquote><span className="zp-meta">{t("verbatimQuoteLabel")}</span><p dir="auto">“{claim.verbatim_quote}”</p></blockquote>
-          <details className="zp-reasoning"><summary><span className="when-closed">{t("showReasoning")}</span><span className="when-open">{t("hideReasoning")}</span></summary><h3>{t("engineeringReasoningLabel")}</h3><p dir="auto">{claim.reasoning}</p></details>
+          <div className="zp-audit-claim-grid">
+            <div>
+              <span className="zp-meta">{t("evidenceBriefQuote")}</span>
+              <button type="button" className="zp-claim-title" aria-pressed={selected} onClick={()=>setSelectedClaimId(claim.id)}><bdi>{claim.claim_summary}</bdi></button>
+              <blockquote><p dir="auto">“{claim.verbatim_quote}”</p></blockquote>
+            </div>
+            <div>
+              <span className="zp-meta">{t("evidenceBriefFinding")}</span>
+              <details className="zp-reasoning"><summary><span className="when-closed">{t("showReasoning")}</span><span className="when-open">{t("hideReasoning")}</span></summary><h3>{t("engineeringReasoningLabel")}</h3><p dir="auto">{claim.reasoning || t("evidenceBriefEmpty")}</p></details>
+            </div>
+            <div className="zp-audit-verdict">
+              <span className="zp-meta">{t("evidenceBriefVerdict")}</span>
+              <span className={`zp-status ${style.badgeCls}`}>{t(style.labelKey)}</span>
+              <span>{t("evidenceBriefSource")}</span>
+              <span>{t(CATEGORY_KEYS[claim.category])} · {claim.id}</span>
+              {!matchedClaimIds.has(claim.id) && <span>{t("approxMatchTag")}</span>}
+            </div>
+          </div>
           <div className="zp-interview-question"><div><h3>{t("interviewFollowUpLabel")}</h3><p dir="auto">{claim.interview_question}</p></div>
             <button type="button" className="zp-secondary zp-small" onClick={()=>void handleCopy(claim.id,claim.interview_question)}>{copiedId===claim.id?<Check/>:<Copy/>}{t(copiedId===claim.id?"copiedBtn":"copyBtn")}</button></div>
         </article>;})}</div>

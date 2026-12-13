@@ -67,7 +67,10 @@ export default function CandidateChoicePanel({
                         disabled={isReading || isSubmitting}
                         onChange={() => onToggleOption(question.id, option.id, mode)}
                       />
-                      <span className="select-none" dir="auto"><span className="sr-only">{option.id}. </span>{option.label}</span>
+                      <span className="zp-choice-option-content select-none" dir="auto">
+                        <span className="zp-choice-option-letter">{option.id}.</span>
+                        <span>{option.label}</span>
+                      </span>
                     </label>
                   );
                 })}

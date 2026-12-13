@@ -196,12 +196,12 @@ export default function RecruiterWorkbench({
           return rec;
         });
       } catch (err) {
-        setSessionError(err instanceof Error ? err.message : t("errNetwork"));
+        setSessionError(err instanceof Error ? err.message : "Failed to fetch");
       } finally {
         setIsLoadingSession(false);
       }
     },
-    [t]
+    []
   );
 
   useEffect(() => {
@@ -274,19 +274,19 @@ export default function RecruiterWorkbench({
       {!activeSessionId && (
         <section className="zp-kpi-strip no-print" aria-label="Pipeline Overview">
           <div className="zp-kpi-card">
-            <div className="zp-kpi-label"><Users className="h-4 w-4 text-[#426EFF]" aria-hidden="true"/><span>{t("kpiTotal")}</span></div>
+            <div className="zp-kpi-label"><Users aria-hidden="true"/><span>{t("kpiTotal")}</span></div>
             <div className="zp-kpi-value">{sessions.length}</div>
           </div>
           <div className="zp-kpi-card">
-            <div className="zp-kpi-label"><FileSearch className="h-4 w-4 text-amber-500" aria-hidden="true"/><span>{t("kpiAudited")}</span></div>
+            <div className="zp-kpi-label"><FileSearch aria-hidden="true"/><span>{t("kpiAudited")}</span></div>
             <div className="zp-kpi-value">{auditedCount}</div>
           </div>
           <div className="zp-kpi-card">
-            <div className="zp-kpi-label"><Layers className="h-4 w-4 text-sky-500" aria-hidden="true"/><span>{t("kpiActive")}</span></div>
+            <div className="zp-kpi-label"><Layers aria-hidden="true"/><span>{t("kpiActive")}</span></div>
             <div className="zp-kpi-value">{activeCount}</div>
           </div>
           <div className="zp-kpi-card">
-            <div className="zp-kpi-label"><ShieldCheck className="h-4 w-4 text-emerald-500" aria-hidden="true"/><span>{t("kpiCompleted")}</span></div>
+            <div className="zp-kpi-label"><ShieldCheck aria-hidden="true"/><span>{t("kpiCompleted")}</span></div>
             <div className="zp-kpi-value">{completedCount}</div>
           </div>
         </section>
@@ -318,6 +318,9 @@ export default function RecruiterWorkbench({
         : <ul>{visibleSessions.map(item=>{
           const pill=STATUS_PILL_META[item.status]||STATUS_PILL_META.audited;
           const authScore = Math.max(0, Math.min(100, Math.round(item.authenticity_score ?? 0)));
+          const riskLabel = item.integrity_risk === "high_risk" ? "highRiskLabel"
+            : item.integrity_risk === "suspicious" ? "needsProbingLabel"
+            : item.integrity_risk === "clean" ? "integrityRiskClean" : null;
           return <li key={item.session_id}>
             <Link href={`/recruiter/${item.session_id}`} className="zp-session-row">
               <div className="flex min-w-0 flex-1 items-start gap-4">
@@ -345,6 +348,7 @@ export default function RecruiterWorkbench({
                     <div className="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                       <div className={`h-full rounded-full ${scoreBarColor(authScore)}`} style={{width:`${authScore}%`}} />
                     </div>
+                    {riskLabel && <span className="zp-row-risk" data-risk={item.integrity_risk}>{t(riskLabel)}</span>}
                   </div>
                   {item.combined_trust_score!=null && (
                     <div className="flex items-center gap-1.5" title={t("trustScoreShort",{score:item.combined_trust_score})}>

@@ -932,7 +932,7 @@ export default function WorkSampleStudioTab({
                 {t("publishedBannerDesc", { total: publishedTotal })}
               </p>
               <div className="mt-2.5 inline-flex max-w-full items-center rounded-[6px] border border-[#CCD8FF] bg-white px-3 py-1.5 font-mono text-xs text-[#1F2937] dark:border-[#2A333E] dark:bg-[#0F141A] dark:text-[#F3F4F6]">
-                <span className="break-all">{candidateFullUrl}</span>
+                <span className="break-all"><span className="zp-studio-link-label">{t("studioSingleUseLink")}</span>{candidateFullUrl}</span>
               </div>
             </div>
 
@@ -1113,6 +1113,7 @@ export default function WorkSampleStudioTab({
                         : "sourceAiTag"
                     )}
                   </span>
+                  <span className="zp-studio-timing">{t("studioPhaseTiming")}</span>
                 </div>
 
                 <div className="flex items-center gap-1.5">
