@@ -1,5 +1,7 @@
 "use client";
 
+import { playSound } from "@/lib/feedback";
+
 import React, { useRef, useState } from "react";
 import {
   AlertCircle,
@@ -10,7 +12,7 @@ import {
   Trash2,
   Upload,
   X,
-} from "lucide-react";
+} from "@/components/Icons";
 import { localizeError, useLanguage } from "@/lib/i18n";
 import { createSession, fetchDemoPreset, submitAudit } from "@/lib/api";
 import type { SessionRecord } from "@/types/api";
@@ -52,10 +54,12 @@ export default function NewCandidateDrawer({
     }
     const lower = file.name.toLowerCase();
     if (!lower.endsWith(".pdf") && !lower.endsWith(".txt")) {
+      playSound("error");
       setErrorMsg(t("errFileType"));
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
+      playSound("error");
       setErrorMsg(t("errFileSize"));
       return;
     }
@@ -76,6 +80,7 @@ export default function NewCandidateDrawer({
         fileInputRef.current.value = "";
       }
     } catch (err) {
+      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errDemo"));
     } finally {
       setIsLoadingDemo(false);
@@ -85,6 +90,7 @@ export default function NewCandidateDrawer({
   const handleRunAudit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resumeFile && !resumeText.trim()) {
+      playSound("error");
       setErrorMsg(t("errEmptyResume"));
       return;
     }
@@ -125,6 +131,7 @@ export default function NewCandidateDrawer({
 
       onSessionCreated(created.session);
     } catch (err) {
+      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errAudit"));
     } finally {
       setIsSubmitting(false);
@@ -203,7 +210,7 @@ export default function NewCandidateDrawer({
             )}
 
             {/* Candidate Name & Target Role */}
-            <div className="grid grid-cols-1 gap-4">
+            <div className="zp-name-role grid grid-cols-1 gap-4">
               <div>
                 <label
                   htmlFor="intake-candidate-name"
@@ -297,7 +304,7 @@ export default function NewCandidateDrawer({
                   onClick={() => fileInputRef.current?.click()}
                   className="flex min-w-0 flex-1 items-center gap-3 text-left"
                 >
-                  <div className="flex h-10 w-9 shrink-0 items-center justify-center rounded-md bg-[#EFF3FF] text-[#426EFF] dark:bg-[#1A2027] dark:text-[#426EFF]">
+                  <div className="shrink-0">
                     {resumeFile ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                     ) : (

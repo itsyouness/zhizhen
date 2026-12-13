@@ -1,5 +1,7 @@
 "use client";
 
+import { playSound } from "@/lib/feedback";
+
 import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -27,7 +29,7 @@ import {
   Trash2,
   Upload,
   X,
-} from "lucide-react";
+} from "@/components/Icons";
 import { localizeError, useLanguage } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/messages";
 import {
@@ -310,6 +312,7 @@ export default function WorkSampleStudioTab({
       );
       await onSessionUpdated();
     } catch (err) {
+      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errAudit"));
     } finally {
       setIsGeneratingAll(false);
@@ -330,6 +333,7 @@ export default function WorkSampleStudioTab({
       setVisibleSlotCount(Math.max(1, Math.min(3, res.work_samples.length)));
       await onSessionUpdated();
     } catch (err) {
+      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errAudit"));
     } finally {
       setIsGeneratingMore(false);
@@ -343,12 +347,14 @@ export default function WorkSampleStudioTab({
 
     const remaining = MAX_ATTACHMENTS_PER_SAMPLE - editAttachments.length;
     if (remaining <= 0) {
+      playSound("error");
       setAttachmentError(t("attachmentsMaxReached"));
       return;
     }
 
     const toUpload = files.slice(0, remaining);
     if (files.length > remaining) {
+      playSound("error");
       setAttachmentError(t("attachmentsMaxReached"));
     }
 
@@ -363,6 +369,7 @@ export default function WorkSampleStudioTab({
         setEditAttachments((prev) => [...prev, uploaded]);
       }
     } catch (err) {
+      playSound("error");
       setAttachmentError(
         err instanceof Error ? err.message : t("errValidation")
       );
@@ -402,6 +409,7 @@ export default function WorkSampleStudioTab({
       setVisibleSlotCount(Math.max(1, Math.min(3, res.work_samples.length)));
       await onSessionUpdated();
     } catch (err) {
+      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errValidation"));
     } finally {
       setRemovingSlot(null);
@@ -419,6 +427,7 @@ export default function WorkSampleStudioTab({
       });
       await onSessionUpdated();
     } catch (err) {
+      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errAudit"));
     } finally {
       setRegeneratingSlot(null);
@@ -434,6 +443,7 @@ export default function WorkSampleStudioTab({
       });
       await onSessionUpdated();
     } catch (err) {
+      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errValidation"));
     } finally {
       setTogglingSlot(null);
@@ -582,6 +592,7 @@ export default function WorkSampleStudioTab({
     const finalEnScenario = editEn.scenario.trim() || editZh.scenario.trim();
 
     if (!finalZhTitle || !finalZhScenario) {
+      playSound("error");
       setErrorMsg(t("errValidation"));
       return;
     }
@@ -728,6 +739,7 @@ export default function WorkSampleStudioTab({
       setEditingSlot(null);
       await onSessionUpdated();
     } catch (err) {
+      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errValidation"));
     } finally {
       setIsSavingCustom(false);
@@ -741,6 +753,7 @@ export default function WorkSampleStudioTab({
       await publishSession(session.session_id);
       await onSessionUpdated();
     } catch (err) {
+      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errValidation"));
     } finally {
       setIsPublishing(false);
@@ -750,10 +763,11 @@ export default function WorkSampleStudioTab({
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(candidateFullUrl);
+      playSound("success");
       setCopiedLink(true);
       window.setTimeout(() => setCopiedLink(false), 1800);
     } catch {
-      // Ignore clipboard failures
+      playSound("error");
     }
   };
 
@@ -1123,7 +1137,7 @@ export default function WorkSampleStudioTab({
                     </span>
                   )}
                   {sample.accepted ? (
-                    <span className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300">
+                    <span className="zp-status inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300">
                       <CheckCircle2 className="h-3 w-3" />
                       <span>{t("approvedTag")}</span>
                     </span>
@@ -1304,7 +1318,7 @@ export default function WorkSampleStudioTab({
                                 className="font-medium text-[#1F2937] dark:text-[#F3F4F6]"
                               >
                                 <span className="mr-1 font-mono text-[#426EFF] dark:text-[#426EFF]">
-                                  Q{qIdx + 1}.
+                                  {t("choiceNumber", { number: qIdx + 1 })}
                                 </span>
                                 {q.prompt}
                               </p>
@@ -1549,7 +1563,7 @@ export default function WorkSampleStudioTab({
 
       {/* Sticky Bottom Approval & Publish Bar */}
       {!isLocked && (
-        <div className="sticky bottom-3 z-20 flex flex-col justify-between gap-3 rounded-lg border border-[#E5E7EB] bg-white/95 px-5 py-3.5 shadow-md backdrop-blur sm:flex-row sm:items-center dark:border-[#2A333E] dark:bg-[#1A2027]/95">
+        <div className="zp-publish-actions sticky bottom-3 z-20 flex flex-col justify-between gap-3 rounded-lg border border-[#E5E7EB] bg-white px-5 py-3.5 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5">
               {visibleSlots.map((s) => {
@@ -1559,7 +1573,7 @@ export default function WorkSampleStudioTab({
                     key={s}
                     className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
                       ok
-                        ? "bg-emerald-600 text-white"
+                        ? "bg-slate-100"
                         : "border border-[#D1D5DB] bg-[#F4F6F9] text-[#9CA3AF] dark:border-[#2A333E] dark:bg-[#1A2027]"
                     }`}
                   >
@@ -1888,7 +1902,7 @@ export default function WorkSampleStudioTab({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono text-xs font-bold text-[#426EFF] dark:text-[#426EFF]">
-                            Q{qIdx + 1} ({q.id})
+                            {t("choiceNumber", { number: qIdx + 1 })} ({q.id})
                           </span>
                           {(activeEditLocale.questions || []).length > 1 && (
                             <button

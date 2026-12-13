@@ -63,10 +63,10 @@ export default function ZhiZhenLogo({
   const isOnBlue = tone === "on-blue";
 
   return (
-    <div className={`inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap select-none ${className}`}>
+    <div translate="no" className={`zp-wordmark notranslate inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap select-none ${className}`}>
       <img
         src="/zhizhen-mark.png"
-        alt="职真 ZhiZhen"
+        alt=""
         width={markPx}
         height={markPx}
         className="shrink-0 object-contain"
@@ -76,8 +76,8 @@ export default function ZhiZhenLogo({
           <span
             className={
               isOnBlue
-                ? "whitespace-nowrap text-[18px] font-bold tracking-tight text-white"
-                : "whitespace-nowrap text-[18px] font-bold tracking-tight text-[#20293C] dark:text-[#F4F7FC]"
+                ? "whitespace-nowrap text-[18px] font-semibold tracking-tight text-white"
+                : "whitespace-nowrap text-[18px] font-semibold tracking-tight text-[#20293C] dark:text-[#F4F7FC]"
             }
           >
             职真

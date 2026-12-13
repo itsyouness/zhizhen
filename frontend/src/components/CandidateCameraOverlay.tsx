@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Move, VideoOff } from "lucide-react";
+import { Move, VideoOff } from "@/components/Icons";
 import { useLanguage } from "@/lib/i18n";
 
 type Point = { x: number; y: number };
@@ -240,7 +240,7 @@ export default function CandidateCameraOverlay({
       ref={overlayRef}
       data-testid="candidate-camera-overlay"
       data-corner={placement.name ?? "free"}
-      className="pointer-events-auto absolute h-32 max-h-full w-52 max-w-full select-none overflow-hidden rounded-xl border border-slate-700/85 bg-slate-950 shadow-xl"
+      className="pointer-events-auto absolute h-32 max-h-full w-52 max-w-full select-none overflow-hidden rounded-md border border-neutral-700 bg-neutral-950 shadow-sm"
       style={{
         left: `${placement.x * 100}%`,
         top: `${placement.y * 100}%`,
@@ -270,7 +270,7 @@ export default function CandidateCameraOverlay({
       )}
 
       {/* Top-Left Compact REC / Status Pill */}
-      <div className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white backdrop-blur-sm">
+      <div className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">
         {isDisconnected || !hasLiveVideo ? (
           <>
             <span className="h-2 w-2 rounded-full bg-red-500" />
@@ -301,7 +301,7 @@ export default function CandidateCameraOverlay({
         title={t("cameraSnapCornerAria")}
         aria-label={t("cameraSnapCornerAria")}
         data-testid="camera-snap-corner-btn"
-        className={`absolute right-1.5 top-1.5 inline-flex h-6 w-6 touch-none items-center justify-center rounded-md bg-black/55 text-white/90 backdrop-blur-sm transition-colors hover:bg-black/80 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${dragging ? "cursor-grabbing ring-1 ring-white/60" : "cursor-grab"}`}
+        className={`absolute right-1.5 top-1.5 inline-flex h-6 w-6 touch-none items-center justify-center rounded-md bg-black/55 text-white/90 transition-colors hover:bg-black/80 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${dragging ? "cursor-grabbing ring-1 ring-white/60" : "cursor-grab"}`}
       >
         <Move className="h-3.5 w-3.5" />
       </button>

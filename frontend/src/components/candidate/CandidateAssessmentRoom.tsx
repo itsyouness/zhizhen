@@ -1,5 +1,7 @@
 "use client";
 
+import { prepareSound, playSound } from "@/lib/feedback";
+
 import React, {
   useCallback,
   useEffect,
@@ -42,7 +44,7 @@ import {
   Video,
   VideoOff,
   X,
-} from "lucide-react";
+} from "@/components/Icons";
 import CandidateCameraOverlay from "@/components/CandidateCameraOverlay";
 import CandidateChoicePanel from "@/components/candidate/CandidateChoicePanel";
 import PortalHeader from "@/components/PortalHeader";
@@ -568,6 +570,8 @@ export default function CandidateAssessmentRoom({
   const alertDrawerRef = useRef<HTMLDivElement | null>(null);
 
   // Sequential lifecycle transition states
+  const guide = useRef<HTMLVideoElement>(null);
+  const [guidePlaying, setGuidePlaying] = useState(false);
   const [isBeginning, setIsBeginning] = useState(false);
   const [isStartingAnswer, setIsStartingAnswer] = useState(false);
   const [showSwitchConfirm, setShowSwitchConfirm] = useState(false);
@@ -1120,6 +1124,7 @@ export default function CandidateAssessmentRoom({
           status: "completed",
           target_role: activeSession.target_role,
         });
+        playSound("submitted");
       } catch (err) {
         const msg = err instanceof Error ? err.message : t("errNetwork");
         if (
@@ -1207,6 +1212,7 @@ export default function CandidateAssessmentRoom({
     if (cameraStatus !== "ready" || !cameraStreamRef.current) return;
     // Invoke fullscreen synchronously as a direct user gesture before awaiting /begin
     requestBrowserFullscreenSync();
+    prepareSound();
     setActionError(null);
     setIsBeginning(true);
     try {
@@ -1334,21 +1340,12 @@ export default function CandidateAssessmentRoom({
           <PortalHeader portal="candidate" />
           <main className="flex flex-1 items-center justify-center p-5">
             <div className="zp-candidate-receipt w-full max-w-lg rounded-xl border border-slate-200/90 bg-white p-9 text-center shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:border-[#263145] dark:bg-[#131924]">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+              <div className="mb-4 flex justify-center">
                 <CheckCircle2
                   style={{ width: 36, height: 36 }}
                   strokeWidth={1.75}
                 />
               </div>
-
-              {session.target_role && (
-                <p className="mt-4 text-[13.5px] font-medium text-slate-500 dark:text-slate-400">
-                  {t("roleHeaderPrefix")}
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    <bdi>{session.target_role}</bdi>
-                  </span>
-                </p>
-              )}
 
               <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
                 {t("receiptTitle")}
@@ -1393,6 +1390,10 @@ export default function CandidateAssessmentRoom({
                 </div>
                 <div className="zp-welcome-video-frame">
                   <video
+                    ref={guide}
+                    onPlay={() => setGuidePlaying(true)}
+                    onPause={() => setGuidePlaying(false)}
+                    onLoadStart={() => setGuidePlaying(false)}
                     key={language}
                     src={
                       language === "zh"
@@ -1404,13 +1405,19 @@ export default function CandidateAssessmentRoom({
                     preload="metadata"
                     className="h-full w-full object-contain"
                   />
+                {!guidePlaying && (
+                  <button type="button" className="zp-play" aria-label={t("playGuide")}
+                    onClick={() => void guide.current?.play().catch(() => setGuidePlaying(false))}>
+                    <Play />
+                  </button>
+                )}
                 </div>
               </section>
 
               <section className="zp-welcome-card zp-welcome-static">
                 <div className="zp-welcome-identity flex w-full items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <ZhiZhenLogo variant="horizontal" size="md" />
+                  <ZhiZhenLogo variant="mark" size="md" />
+                <div className="min-w-0 flex-1">
                     <p className="zp-welcome-name"><bdi>{session.candidate_name}</bdi></p>
                     <p className="zp-welcome-role"><bdi>{session.target_role}</bdi></p>
                   </div>
@@ -1424,19 +1431,26 @@ export default function CandidateAssessmentRoom({
                 <li className="zp-welcome-card">
                   <span className="zp-welcome-rule-number" aria-hidden="true">1</span>
                   <div>
-                    <h3>{t("welcomeTimedTitle", { total: lobbyTotalSamples })}</h3>
-                    <p>{t("welcomeTimedDesc")}</p>
+                    <h3>{t(lobbyTotalSamples === 1 ? "welcomeSingle" : "welcomeTimedTitle", { total: lobbyTotalSamples })}</h3>
+                  <p>{t("welcomeTiming")}</p>
+                  <details>
+                    <summary>{t("welcomeDetails")}</summary>
                     {lobbyTotalSamples > 1 && <p>{t("lobbyRule1Desc", { total: lobbyTotalSamples, switches: lobbySwitches })}</p>}
                     <p>{t("lobbyRule3Desc")}</p>
+                  </details>
                   </div>
                 </li>
                 <li className="zp-welcome-card">
                   <span className="zp-welcome-rule-number" aria-hidden="true">2</span>
                   <div>
                     <h3>{t("welcomeCameraTitle")}</h3>
+                    <p>{t("welcomeRecording")}</p>
+                  <details>
+                    <summary>{t("monitoringDetails")}</summary>
                     <p>{t("lobbyRule5Desc")}</p>
                     <p>{t("welcomeFairness")}</p>
                     <p>{t("lobbyRule4Desc")}</p>
+                  </details>
                   </div>
                 </li>
                 <li className="zp-welcome-card">
@@ -1610,9 +1624,7 @@ export default function CandidateAssessmentRoom({
     ? "border-red-400 bg-red-50 text-red-700 dark:border-red-700 dark:bg-red-950/70 dark:text-red-200"
     : isAmberUrgency
     ? "border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-200"
-    : isReading
-    ? "border-[#CCD8FF] bg-[#EFF3FF] text-[#426EFF] dark:border-[#2A333E] dark:bg-[#1A2027] dark:text-[#426EFF]"
-    : "border-[#CCD8FF] bg-[#EFF3FF] text-[#426EFF] dark:border-[#2A333E] dark:bg-[#1A2027] dark:text-[#426EFF]";
+    : "zp-timer-default";
 
   const progressBarClass = isRedUrgency
     ? "bg-red-600"
@@ -1788,7 +1800,7 @@ export default function CandidateAssessmentRoom({
                 type="button"
                 disabled={isStartingAnswer || isSwitchingSample}
                 onClick={() => void handleStartAnsweringPhase(false)}
-                className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#3461FF] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#254DE0] disabled:opacity-60"
+                className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#426EFF] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#254DE0] disabled:opacity-60"
               >
                 {isStartingAnswer ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1804,7 +1816,7 @@ export default function CandidateAssessmentRoom({
                 type="button"
                 disabled={isSubmitting || isSwitchingSample}
                 onClick={() => void executeFinalSubmit(false)}
-                className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#3461FF] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#254DE0] disabled:opacity-60"
+                className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#426EFF] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#254DE0] disabled:opacity-60"
               >
                 {isSubmitting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2023,7 +2035,7 @@ export default function CandidateAssessmentRoom({
           className="fixed inset-x-0 bottom-0 top-16 z-40 flex select-none items-center justify-center bg-[#F4F6F9]/92 p-6 dark:bg-[#0F141A]/94"
         >
           <div className="w-full max-w-lg rounded-lg border border-[#CCD8FF] bg-white p-6 text-center shadow-xl dark:border-[#2A333E] dark:bg-[#1A2027]">
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#EFF3FF] text-[#426EFF] dark:bg-[#1A2027] dark:text-[#426EFF]">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center">
               <EyeOff className="h-5 w-5" />
             </div>
             <p className="mt-3 text-xs font-semibold  text-[#426EFF] dark:text-[#426EFF]">

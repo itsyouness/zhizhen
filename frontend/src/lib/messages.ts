@@ -4,6 +4,18 @@
 export type BilingualPair = readonly [string, string];
 
 export const messages = {
+  interfaceSound: ["界面提示音", "Interface sounds"],
+  submissionSound: ["提交成功提示音", "Submission confirmation sound"],
+  sessionOverview: ["候选人概览", "Candidate overview"],
+  riskLow: ["低风险", "Low Risk"],
+  riskMedium: ["中风险", "Medium Risk"],
+  riskHigh: ["高风险", "High Risk"],
+  playGuide: ["播放指南视频", "Play video guide"],
+  welcomeSingle: ["1 道实战题", "1 practical work sample"],
+  welcomeDetails: ["换题与计时说明", "Timing and sample rules"],
+  monitoringDetails: ["监测与隐私说明", "Monitoring and privacy details"],
+  welcomeRecording: ["全程摄像录像仅供招聘团队审核。请保持全屏并确保摄像头开启。", "Your webcam is recorded for the hiring team. Stay in fullscreen with your camera on."],
+  welcomeTiming: ["先用 2 分钟只读审题，再用 5 分钟作答。两个阶段均计时，到时自动进入下一阶段或交卷。", "2 minutes to read, then 5 minutes to answer. Each phase advances or submits automatically."],
   // Document Metadata
   recruiterDocTitle: [
     "智联招聘 · 职真 — 企业人才核验工作台",
@@ -36,7 +48,7 @@ export const messages = {
   kpiCompleted: ["已完成终审报告", "Reports Ready"],
   backToAllCandidates: ["返回候选人列表", "All Candidates"],
   brandCandidate: ["职真测评", "ZhiZhen Assessment"],
-  portalBadgeCandidate: ["候选人在线测评室", "Candidate Assessment Room"],
+  portalBadgeCandidate: ["候选人在线测评室", "Candidate Online Assessment Room"],
   roleHeaderPrefix: ["应聘岗位：", "Role: "],
   langSwitchAria: ["切换界面语言（中文 / English）", "Switch interface language (Chinese / English)"],
   switchDark: ["切换至深色模式", "Switch to dark mode"],
@@ -57,7 +69,7 @@ export const messages = {
   modeMultipleChoice: ["多选", "Select All That Apply"],
 
   // Recruiter Sidebar & Session Status Pills
-  newCandidateAuditBtn: ["+ 新建候选人核验", "+ New Candidate Audit"],
+  newCandidateAuditBtn: ["新建候选人核验", "New Candidate Audit"],
   sidebarListHeader: ["候选人核验列表", "Candidate Sessions"],
   sidebarCount: ["共 {count} 人", "{count} total"],
   sidebarEmptyHint: ["暂无候选人记录，点击上方按钮导入首份简历与岗位 JD", "No candidate sessions yet. Click above to import your first CV & JD."],
@@ -100,7 +112,7 @@ export const messages = {
   ],
 
   // New Candidate Audit Drawer / Modal
-  drawerTitle: ["新建候选人简历真实性核验", "New Candidate Resume Verification"],
+  drawerTitle: ["新建候选人核验", "New Candidate Audit"],
   drawerSubtitle: ["支持 .pdf / .txt 简历解析（≤ 10 MB）或直接粘贴简历与岗位 JD", "Upload a .pdf / .txt CV (up to 10 MB) or paste the resume and Job Description"],
   fillDemoBtn: ["填充示例简历与 JD", "Fill Demo Data"],
   fillingDemo: ["正在加载示例…", "Loading demo…"],
@@ -120,7 +132,7 @@ export const messages = {
   pasteResumeLabel: ["或直接粘贴简历文本", "Or Paste Resume Text Directly"],
   resumePlaceholder: ["粘贴候选人的工作经历、项目成果、核心指标、技术栈与教育背景…", "Paste work history, project deliverables, metrics, technical skills, and education…"],
   charCount: ["{count} 字符", "{count} chars"],
-  startAuditBtn: ["开始 AI 真实性审计", "Run Resume Evidence Audit"],
+  startAuditBtn: ["创建核验", "Create Audit"],
   auditingBtn: ["正在深度审计简历声明（约 10–25 秒）…", "Auditing resume claims via DeepSeek (10–25s)…"],
 
   // Active Recruiter Session Header & Tabs
@@ -324,7 +336,7 @@ export const messages = {
   evidenceBriefFinding: ["核查发现", "Evidence found"],
   evidenceBriefVerdict: ["判定", "Verdict"],
   evidenceBriefSource: ["来源：简历核验", "Source: résumé audit"],
-  evidenceBriefUnknown: ["尚未核实", "Unverified"],
+  evidenceBriefUnknown: ["待核实", "Unknown"],
   evidenceBriefSupported: ["有证据支持", "Supported"],
   evidenceBriefRisk: ["风险评级不等于证据。请结合具体事件和原始材料复核。", "A risk rating is never proof. Review the underlying events and source material."],
   evidenceBriefWeight: ["加权评分卡", "Weighted scorecard"],
@@ -442,16 +454,17 @@ export const messages = {
   welcomePersonalGreeting: ["您好，{name}", "Hello, {name}"],
   welcomeApplicationThanks: ["感谢您申请“{role}”岗位，欢迎参加本次测评。", "Thank you for applying for {role}, and welcome to your assessment."],
   welcomeShowSkills: ["通过这次测评，展示您的实际能力与岗位经验。", "This is your chance to show your practical skills and experience."],
-  welcomeVideoTitle: ["如何完成本次测评", "How to Pass the Assessment"],
+  welcomeVideoTitle: ["如何完成本次测评", "How to pass the assessment"],
   welcomeVideoBadge: ["视频指南", "Video Guide"],
   welcomeGoodLuck: ["祝您顺利", "Good luck"],
   welcomeBeforeStart: ["开始前，请先了解以下事项：", "A few things before you start:"],
-  welcomeTimedTitle: ["本次测评共 {total} 道实战题，分阶段计时", "{total} practical work sample(s), with timed phases"],
+  welcomeTimedTitle: ["{total} 道实战题", "{total} practical work samples"],
   welcomeTimedDesc: ["每题先有 2 分钟只读审题时间，随后进入 5 分钟作答；计时结束后将自动推进或提交。", "Each sample starts with 2 minutes of read-only review, followed by 5 minutes to answer. The assessment advances or submits when time expires."],
   welcomeCameraTitle: ["摄像头与全屏模式", "Camera and fullscreen required"],
   welcomeFairness: ["这些监测措施用于保障每位候选人公平参与测评。", "These monitoring measures help ensure fairness for everyone."],
-  welcomeOneGoTitle: ["请一次完成测评", "Complete the assessment in one go"],
-  welcomeOneGoDesc: ["请预留不受打扰的时间，并在准备就绪后开始。", "Set aside uninterrupted time and begin when you are ready."],
+  welcomeOneGoTitle: ["请一次完成测评", "Complete in one go"],
+  welcomeOneGoDesc: ["请独立完成，勿使用 AI 工具或寻求他人帮助。", "Do not use AI tools or get help from anyone else."],
+  choiceNumber: ["第 {number} 题", "Q{number}."],
   choiceNext: ["下一步", "Next"],
   choiceSelectOne: ["请选择一项", "Select only one"],
   choiceSelectMultiple: ["请选择所有适用项", "Select all that apply"],
@@ -510,12 +523,12 @@ export const messages = {
     "The assessment runs in fullscreen mode with continuous live webcam recording sent exclusively to the hiring team alongside your final result. Do not exit fullscreen or disable your camera.",
   ],
   lobbyCameraTitle: [
-    "摄像头就绪检测（开始前必填）",
-    "Camera Readiness Check (Required Before Start)",
+    "摄像头就绪检测",
+    "Camera Readiness Check",
   ],
   lobbyCameraDesc: [
     "请在计时开始前授权浏览器调用摄像头并确认实时预览画面清晰，就绪后即可进入测评。",
-    "Grant browser camera permission before any timer starts and confirm your live preview is clear to unlock the assessment.",
+    "Enable your camera and confirm your preview is clear before any timer starts.",
   ],
   enableCameraBtn: ["开启摄像头检测", "Enable Camera"],
   enablingCameraBtn: ["正在检测摄像头…", "Checking Camera…"],
@@ -523,7 +536,7 @@ export const messages = {
   cameraReadyBadge: ["摄像头已就绪", "Camera Ready"],
   cameraNotReadyHint: [
     "请先点击「开启摄像头检测」完成设备检测，就绪后方可进入测评。",
-    "Click 'Enable Camera' above to verify your webcam before beginning the assessment.",
+    "Enable your camera first to begin the assessment.",
   ],
   cameraErrDenied: [
     "摄像头权限被拒绝。请在浏览器地址栏左侧权限设置中允许访问摄像头，然后点击「重新检测摄像头」。",
@@ -739,10 +752,10 @@ export const messages = {
   dismissWarningAria: ["关闭提示", "Dismiss notice"],
 
   // Candidate Locked Submission Receipt
-  receiptTitle: ["测评已成功提交", "Assessment Submitted"],
+  receiptTitle: ["感谢您完成测评", "Thank you for completing the assessment"],
   receiptBody: [
-    "测评已提交，结果已发送至招聘方，感谢您的参与。您可以关闭此页面。",
-    "Your assessment has been submitted and sent to the hiring team. Thank you for participating—you may now close this page.",
+    "测评已提交至招聘方。您可以关闭此页面。",
+    "Your assessment was submitted to the hiring team. You can close this page.",
   ],
 
   // Validation & Error Localization
@@ -820,4 +833,3 @@ export const messages = {
 } as const satisfies Record<string, BilingualPair>;
 
 export type MessageKey = keyof typeof messages;
-

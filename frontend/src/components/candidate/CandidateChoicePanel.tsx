@@ -40,7 +40,7 @@ export default function CandidateChoicePanel({
           <div className="zp-choice-question" key={question.id}>
             <div className="zp-choice-context select-none">
               {index === 0 && scenario}
-              <h2 id={headingId} dir="auto"><span className="zp-choice-question-number">Q{index + 1}.</span> {question.prompt}</h2>
+              <h2 id={headingId} dir="auto"><span className="zp-choice-question-number">{t("choiceNumber", { number: index + 1 })}</span> {question.prompt}</h2>
               {index === 0 && content.instructions.length > 0 && (
                 <ol className="zp-choice-instructions">
                   {content.instructions.map((instruction, itemIndex) => <li key={itemIndex} dir="auto">{instruction}</li>)}

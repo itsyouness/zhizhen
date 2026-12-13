@@ -56,7 +56,7 @@ export default function ScoreRing({
 
   return (
     <div
-      className={`relative inline-flex shrink-0 items-center justify-center ${className}`}
+      className={`zp-score-ring relative inline-flex shrink-0 items-center justify-center ${className}`}
       style={{ width: size, height: size }}
       aria-label={`${clamped} / 100`}
     >
@@ -86,7 +86,7 @@ export default function ScoreRing({
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
-          style={{ transition: "stroke-dashoffset 450ms cubic-bezier(0.22, 1, 0.36, 1)" }}
+          style={{ transition: "stroke-dashoffset 300ms cubic-bezier(0.22, 1, 0.36, 1)" }}
         />
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center leading-none">

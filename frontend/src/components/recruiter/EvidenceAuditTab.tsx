@@ -1,5 +1,8 @@
 "use client";
 
+import { claimVerdict } from "@/lib/claimVerdict";
+import { playSound } from "@/lib/feedback";
+
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -9,9 +12,8 @@ import {
   Copy,
   FileSearch,
   HelpCircle,
-} from "lucide-react";
+} from "@/components/Icons";
 import { useLanguage } from "@/lib/i18n";
-import ScoreRing from "@/components/ScoreRing";
 import type { MessageKey } from "@/lib/messages";
 import type {
   ClaimCategory,
@@ -175,12 +177,15 @@ export default function EvidenceAuditTab({
   }, [session.session_id, defaultSelected]);
 
   useEffect(() => {
-    if (selectedClaimId && markRefs.current[selectedClaimId]) {
-      markRefs.current[selectedClaimId]?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-    }
+    const mark = selectedClaimId ? markRefs.current[selectedClaimId] : null;
+    const pane = mark?.closest(".zp-resume-text");
+    if (!mark || !pane) return;
+    // Keep the recruiter on the selected tab and scroll only the résumé pane.
+    const offset = mark.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    pane.scrollBy({
+      top: offset - (pane.clientHeight - mark.offsetHeight) / 2,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
   }, [selectedClaimId]);
 
   const counts = useMemo(
@@ -206,10 +211,11 @@ export default function EvidenceAuditTab({
   const handleCopy = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
+      playSound("success");
       setCopiedId(id);
       window.setTimeout(() => setCopiedId(null), 1600);
     } catch {
-      // Ignore clipboard failures
+      playSound("error");
     }
   };
 
@@ -223,7 +229,7 @@ export default function EvidenceAuditTab({
 
   return <div className="zp-audit space-y-5">
     {/* Clean 4-Card Summary Row */}
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-[#263348] dark:bg-[#111827]">
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
@@ -235,14 +241,13 @@ export default function EvidenceAuditTab({
             </span>
             <span className="text-sm text-slate-400">{t("outOf100")}</span>
           </div>
-          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+          <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
             <div
               className={`h-full rounded-full ${authScoreBarCls}`}
               style={{ width: `${audit.authenticity_score}%` }}
             />
           </div>
         </div>
-        <ScoreRing score={audit.authenticity_score} size={56} strokeWidth={5} />
       </div>
 
       <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-[#263145] dark:bg-[#131924]">
@@ -255,7 +260,7 @@ export default function EvidenceAuditTab({
         <p className="mt-2 text-[28px] font-bold leading-none tabular-nums text-slate-900 dark:text-slate-50">
           {counts.high_risk}
         </p>
-        <p className="mt-2 line-clamp-1 text-[13px] text-slate-500 dark:text-slate-400">
+        <p className="mt-2 text-[13px] text-slate-500 dark:text-slate-400">
           {t("highRiskDesc")}
         </p>
       </div>
@@ -270,7 +275,7 @@ export default function EvidenceAuditTab({
         <p className="mt-2 text-[28px] font-bold leading-none tabular-nums text-slate-900 dark:text-slate-50">
           {counts.needs_probing}
         </p>
-        <p className="mt-2 line-clamp-1 text-[13px] text-slate-500 dark:text-slate-400">
+        <p className="mt-2 text-[13px] text-slate-500 dark:text-slate-400">
           {t("needsProbingDesc")}
         </p>
       </div>
@@ -285,7 +290,7 @@ export default function EvidenceAuditTab({
         <p className="mt-2 text-[28px] font-bold leading-none tabular-nums text-slate-900 dark:text-slate-50">
           {counts.verified}
         </p>
-        <p className="mt-2 line-clamp-1 text-[13px] text-slate-500 dark:text-slate-400">
+        <p className="mt-2 text-[13px] text-slate-500 dark:text-slate-400">
           {t("verifiedDesc")}
         </p>
       </div>
@@ -337,15 +342,15 @@ export default function EvidenceAuditTab({
             <div>
               <span className="zp-meta">{t("evidenceBriefQuote")}</span>
               <button type="button" className="zp-claim-title" aria-pressed={selected} onClick={()=>setSelectedClaimId(claim.id)}><bdi>{claim.claim_summary}</bdi></button>
-              <blockquote><p dir="auto">“{claim.verbatim_quote}”</p></blockquote>
+              <blockquote><p dir="auto">{claim.verbatim_quote ? `“${claim.verbatim_quote}”` : t("evidenceBriefEmpty")}</p></blockquote>
             </div>
             <div>
               <span className="zp-meta">{t("evidenceBriefFinding")}</span>
-              <details className="zp-reasoning"><summary><span className="when-closed">{t("showReasoning")}</span><span className="when-open">{t("hideReasoning")}</span></summary><h3>{t("engineeringReasoningLabel")}</h3><p dir="auto">{claim.reasoning || t("evidenceBriefEmpty")}</p></details>
+              <details open className="zp-reasoning"><summary><span className="when-closed">{t("showReasoning")}</span><span className="when-open">{t("hideReasoning")}</span></summary><h3>{t("engineeringReasoningLabel")}</h3><p dir="auto">{claim.reasoning || t("evidenceBriefEmpty")}</p></details>
             </div>
             <div className="zp-audit-verdict">
               <span className="zp-meta">{t("evidenceBriefVerdict")}</span>
-              <span className={`zp-status ${style.badgeCls}`}>{t(style.labelKey)}</span>
+              <span className={`zp-status ${style.badgeCls}`}>{t(claimVerdict(claim))}</span>
               <span>{t("evidenceBriefSource")}</span>
               <span>{t(CATEGORY_KEYS[claim.category])} · {claim.id}</span>
               {!matchedClaimIds.has(claim.id) && <span>{t("approxMatchTag")}</span>}

@@ -1,5 +1,8 @@
 "use client";
 
+import { claimVerdict } from "@/lib/claimVerdict";
+import { playSound } from "@/lib/feedback";
+
 import React, { useState } from "react";
 import {
   AlertTriangle,
@@ -24,7 +27,7 @@ import {
   Video,
   VideoOff,
   XCircle,
-} from "lucide-react";
+} from "@/components/Icons";
 import ZhiZhenLogo from "@/components/ZhiZhenLogo";
 import ScoreRing from "@/components/ScoreRing";
 import { getRecruiterRecordingUrl } from "@/lib/api";
@@ -256,10 +259,11 @@ export default function FinalHiringReportTab({
     const handleCopyLink = async () => {
       try {
         await navigator.clipboard.writeText(candidateFullUrl);
+        playSound("success");
         setCopiedLink(true);
         window.setTimeout(() => setCopiedLink(false), 1800);
       } catch {
-        // Ignore clipboard failure
+        playSound("error");
       }
     };
 
@@ -453,10 +457,11 @@ export default function FinalHiringReportTab({
   const handleCopyFollowUp = async (idx: number, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
+      playSound("success");
       setCopiedIdx(idx);
       window.setTimeout(() => setCopiedIdx(null), 1600);
     } catch {
-      // Ignore clipboard failure
+      playSound("error");
     }
   };
 
@@ -481,7 +486,7 @@ export default function FinalHiringReportTab({
 
       <section className="zp-brief-verdict zp-card no-print">
         <div className="zp-brief-trust">
-          <ScoreRing score={evaluation.combined_trust_score} size={96} strokeWidth={8} tone="brand" />
+          <ScoreRing score={evaluation.combined_trust_score} size={76} strokeWidth={5} />
           <span>{t("scoreCombinedTrust")}</span>
         </div>
         <div className="zp-brief-verdict-text">
@@ -579,7 +584,7 @@ export default function FinalHiringReportTab({
                 </span>
               </p>
             </div>
-            <div className="zp-brief-score-bar no-print" aria-hidden="true"><span style={{ width: `${session.audit_result.authenticity_score}%` }} /></div>
+            <div className="zp-brief-score-bar no-print" aria-hidden="true"><span className={session.audit_result.authenticity_score >= 75 ? "bg-emerald-600" : session.audit_result.authenticity_score >= 50 ? "bg-amber-500" : "bg-red-600"} style={{ width: `${session.audit_result.authenticity_score}%` }} /></div>
             <ScoreRing score={session.audit_result.authenticity_score} size={58} strokeWidth={5} />
           </div>
 
@@ -595,7 +600,7 @@ export default function FinalHiringReportTab({
                 </span>
               </p>
             </div>
-            <div className="zp-brief-score-bar no-print" aria-hidden="true"><span style={{ width: `${evaluation.task_score}%` }} /></div>
+            <div className="zp-brief-score-bar no-print" aria-hidden="true"><span className={evaluation.task_score >= 75 ? "bg-emerald-600" : evaluation.task_score >= 50 ? "bg-amber-500" : "bg-red-600"} style={{ width: `${evaluation.task_score}%` }} /></div>
             <ScoreRing score={evaluation.task_score} size={58} strokeWidth={5} />
           </div>
 
@@ -1035,7 +1040,7 @@ export default function FinalHiringReportTab({
                 className="print-text-dark text-xs leading-relaxed text-[#1F2937] dark:text-[#F3F4F6]"
               >
                 <span className="mr-2 font-mono font-semibold text-[#426EFF] dark:text-[#426EFF]">
-                  Q{idx + 1}
+                  {t("choiceNumber", { number: idx + 1 })}
                 </span>
                 {q}
               </p>
@@ -1074,8 +1079,7 @@ export default function FinalHiringReportTab({
             <tbody>
               {session.audit_result.claims.map((claim) => {
                 const badge = CLAIM_BADGE[claim.status];
-                const label = claim.status === "verified" ? "evidenceBriefSupported"
-                  : claim.status === "needs_probing" ? "evidenceBriefUnknown" : badge.key;
+                const label = claimVerdict(claim);
                 return <tr key={claim.id}>
                   <td><bdi>{claim.verbatim_quote ? `“${claim.verbatim_quote}”` : t("evidenceBriefEmpty")}</bdi></td>
                   <td><bdi>{claim.reasoning || t("evidenceBriefEmpty")}</bdi></td>
