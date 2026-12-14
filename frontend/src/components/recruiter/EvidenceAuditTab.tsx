@@ -1,7 +1,6 @@
 "use client";
 
 import { claimVerdict } from "@/lib/claimVerdict";
-import { playSound } from "@/lib/feedback";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -211,11 +210,10 @@ export default function EvidenceAuditTab({
   const handleCopy = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      playSound("success");
       setCopiedId(id);
       window.setTimeout(() => setCopiedId(null), 1600);
     } catch {
-      playSound("error");
+      // Clipboard access can be unavailable in this browser.
     }
   };
 

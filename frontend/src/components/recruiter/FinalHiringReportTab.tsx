@@ -1,7 +1,6 @@
 "use client";
 
 import { claimVerdict } from "@/lib/claimVerdict";
-import { playSound } from "@/lib/feedback";
 
 import React, { useState } from "react";
 import {
@@ -189,6 +188,20 @@ function formatFileSize(bytes: number): string {
   return `${Math.max(1, Math.round(safe / 1024))} KB`;
 }
 
+function ScorecardBar({ score, label }: { score: number; label: string }) {
+  const value = Math.max(0, Math.min(100, Number(score) || 0));
+  const tone = value < 40 ? "red" : value <= 60 ? "yellow" : "green";
+  return (
+    <div className="zp-scorecard-meter no-print">
+      <div className="zp-brief-score-bar" role="progressbar" aria-label={label}
+        aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} data-tone={tone}>
+        <span style={{ width: `${value}%` }} />
+      </div>
+      <span className="zp-scorecard-percent" aria-hidden="true">{value}%</span>
+    </div>
+  );
+}
+
 export default function FinalHiringReportTab({
   session,
   isRefreshing,
@@ -259,11 +272,10 @@ export default function FinalHiringReportTab({
     const handleCopyLink = async () => {
       try {
         await navigator.clipboard.writeText(candidateFullUrl);
-        playSound("success");
         setCopiedLink(true);
         window.setTimeout(() => setCopiedLink(false), 1800);
       } catch {
-        playSound("error");
+        // Clipboard access can be unavailable in this browser.
       }
     };
 
@@ -457,11 +469,10 @@ export default function FinalHiringReportTab({
   const handleCopyFollowUp = async (idx: number, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      playSound("success");
       setCopiedIdx(idx);
       window.setTimeout(() => setCopiedIdx(null), 1600);
     } catch {
-      playSound("error");
+      // Clipboard access can be unavailable in this browser.
     }
   };
 
@@ -584,7 +595,7 @@ export default function FinalHiringReportTab({
                 </span>
               </p>
             </div>
-            <div className="zp-brief-score-bar no-print" aria-hidden="true"><span className={session.audit_result.authenticity_score >= 75 ? "bg-emerald-600" : session.audit_result.authenticity_score >= 50 ? "bg-amber-500" : "bg-red-600"} style={{ width: `${session.audit_result.authenticity_score}%` }} /></div>
+            <ScorecardBar score={session.audit_result.authenticity_score} label={t("scoreResumeWeight")} />
             <ScoreRing score={session.audit_result.authenticity_score} size={58} strokeWidth={5} />
           </div>
 
@@ -600,7 +611,7 @@ export default function FinalHiringReportTab({
                 </span>
               </p>
             </div>
-            <div className="zp-brief-score-bar no-print" aria-hidden="true"><span className={evaluation.task_score >= 75 ? "bg-emerald-600" : evaluation.task_score >= 50 ? "bg-amber-500" : "bg-red-600"} style={{ width: `${evaluation.task_score}%` }} /></div>
+            <ScorecardBar score={evaluation.task_score} label={t("scoreTaskWeight")} />
             <ScoreRing score={evaluation.task_score} size={58} strokeWidth={5} />
           </div>
 

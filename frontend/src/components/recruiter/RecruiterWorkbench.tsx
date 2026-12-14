@@ -1,6 +1,5 @@
 "use client";
 
-import { prepareSound, playSound } from "@/lib/feedback";
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -211,18 +210,8 @@ export default function RecruiterWorkbench({
     return () => window.clearInterval(timer);
   }, [activeSession, handleRefreshAll]);
 
-  const previousStatus = React.useRef<SessionRecord | null>(null);
-  useEffect(() => {
-    const previous = previousStatus.current;
-    if (previous && previous.session_id === activeSession?.session_id &&
-        previous.status !== "completed" && activeSession.status === "completed") {
-      playSound("success");
-    }
-    previousStatus.current = activeSession;
-  }, [activeSession]);
 
   const handleSessionCreated = (created: SessionRecord) => {
-    playSound("success");
     setDrawerOpen(false);
     setActiveSession(created);
     setActiveTab("audit");
@@ -243,12 +232,7 @@ export default function RecruiterWorkbench({
 
   const listCount = (value: number) => isLoadingList ? "—" : value;
 
-  return <div className="zp-app flex min-h-screen flex-col" onClickCapture={event => {
-    if (event.target instanceof Element && event.target.closest("button:enabled:not(.zp-sound)")) {
-      prepareSound();
-      playSound("click");
-    }
-  }}>
+  return <div className="zp-app flex min-h-screen flex-col">
     <PortalHeader portal="recruiter" health={health} healthError={healthError} onSearch={activeSessionId ? undefined : setSessionSearch}/>
     <main className="zp-workbench print-full-width">
       {!activeSessionId && (
@@ -286,10 +270,6 @@ export default function RecruiterWorkbench({
           )}</h1>
         </div>
         <div className="zp-toolbar-actions">
-          {(health || healthError) && <span className="zp-service-pill" title={t(healthError?"apiOfflineHint":health?.deepseek_configured?"apiConnectedHint":"apiMissingKeyHint")}>
-            <span className={`inline-block h-2 w-2 rounded-full ${healthError ? "bg-red-500" : health?.deepseek_configured ? "bg-emerald-500" : "bg-amber-500"}`} aria-hidden="true" />
-            {t(healthError?"apiOffline":health?.deepseek_configured?"apiConnected":"apiMissingKey")}
-          </span>}
           <button type="button" onClick={()=>setDrawerOpen(true)} className="zp-primary">
             <Plus/><span>{t("newCandidateAuditBtn")}</span>
           </button>

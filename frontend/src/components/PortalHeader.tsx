@@ -1,8 +1,7 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { Sound, Muted, Clock, Loader2, MoonStar, Search, Send, Sun, X } from "@/components/Icons";
-import { prepareSound, playSound, readSound, setSound } from "@/lib/feedback";
+import { Clock, Loader2, MoonStar, Search, Send, Sun, X } from "@/components/Icons";
 import ZhiZhenLogo from "@/components/ZhiZhenLogo";
 import { useLanguage } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme";
@@ -17,22 +16,6 @@ interface PortalHeaderProps {
 }
 export default function PortalHeader({portal, candidateRoleTitle, timerControls=null, onSearch}: PortalHeaderProps) {
   const {language,setLanguage,t}=useLanguage();
-  const [soundOn, setSoundOn] = useState(true);
-  useEffect(() => {
-    const sync = () => setSoundOn(readSound());
-    sync();
-    window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
-  }, []);
-  const soundLabel = t(portal === "recruiter" ? "interfaceSound" : "submissionSound");
-  function toggleSound() {
-    setSound(!soundOn);
-    setSoundOn(!soundOn);
-    if (!soundOn && portal === "recruiter") {
-      prepareSound();
-      playSound("click");
-    }
-  }
   const [searchText,setSearchText]=useState("");
   const {theme,toggleTheme}=useTheme();
   // The candidate search lives on the recruiter list page only: it is rendered
@@ -67,10 +50,6 @@ export default function PortalHeader({portal, candidateRoleTitle, timerControls=
     <div className="zp-nav-bar"><div className="zp-nav-inner">
       {portal==="recruiter" ? <Link href="/recruiter" className="zp-brand-link">{brand}</Link> : brand}
       <div className="zp-nav-tools">
-        <button type="button" className="zp-sound" role="switch" aria-checked={soundOn}
-          aria-label={soundLabel} title={soundLabel} onClick={toggleSound}>
-          {soundOn ? <Sound /> : <Muted />}
-        </button>
         <div role="group" aria-label={t("langSwitchAria")} className="zp-language notranslate" data-language={language} translate="no">
           <span className="zp-language-thumb" aria-hidden="true" />
           <button type="button" lang="zh-CN" aria-pressed={language==="zh"} onClick={()=>handleLanguageChange("zh")}>中文</button>

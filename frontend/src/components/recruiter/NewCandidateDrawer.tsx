@@ -1,12 +1,10 @@
 "use client";
 
-import { playSound } from "@/lib/feedback";
 
 import React, { useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
-  Database,
   FileText,
   Loader2,
   Trash2,
@@ -14,7 +12,7 @@ import {
   X,
 } from "@/components/Icons";
 import { localizeError, useLanguage } from "@/lib/i18n";
-import { createSession, fetchDemoPreset, submitAudit } from "@/lib/api";
+import { createSession, submitAudit } from "@/lib/api";
 import type { SessionRecord } from "@/types/api";
 
 interface NewCandidateDrawerProps {
@@ -40,7 +38,6 @@ export default function NewCandidateDrawer({
   const [resumeFile, setResumeFile] = useState<File | null>(null);
 
   const [dragActive, setDragActive] = useState(false);
-  const [isLoadingDemo, setIsLoadingDemo] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -54,43 +51,20 @@ export default function NewCandidateDrawer({
     }
     const lower = file.name.toLowerCase();
     if (!lower.endsWith(".pdf") && !lower.endsWith(".txt")) {
-      playSound("error");
       setErrorMsg(t("errFileType"));
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      playSound("error");
       setErrorMsg(t("errFileSize"));
       return;
     }
     setResumeFile(file);
   };
 
-  const handleFillDemo = async () => {
-    setErrorMsg(null);
-    setIsLoadingDemo(true);
-    try {
-      const preset = await fetchDemoPreset(language);
-      setCandidateName(preset.candidate_name);
-      setTargetRole(preset.target_role);
-      setJobDescription(preset.job_description);
-      setResumeText(preset.resume_text);
-      setResumeFile(null);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
-    } catch (err) {
-      playSound("error");
-      setErrorMsg(err instanceof Error ? err.message : t("errDemo"));
-    } finally {
-      setIsLoadingDemo(false);
-    }
-  };
 
   const handleRunAudit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resumeFile && !resumeText.trim()) {
-      playSound("error");
       setErrorMsg(t("errEmptyResume"));
       return;
     }
@@ -131,7 +105,6 @@ export default function NewCandidateDrawer({
 
       onSessionCreated(created.session);
     } catch (err) {
-      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errAudit"));
     } finally {
       setIsSubmitting(false);
@@ -164,19 +137,6 @@ export default function NewCandidateDrawer({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void handleFillDemo()}
-              disabled={isLoadingDemo || isSubmitting}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[#CCD8FF] bg-[#EFF3FF] px-3 text-xs font-medium text-[#426EFF] transition-colors hover:bg-[#EFF3FF] disabled:opacity-50 dark:border-[#2A333E] dark:bg-[#1A2027] dark:text-[#426EFF]"
-            >
-              {isLoadingDemo ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Database className="h-3.5 w-3.5" />
-              )}
-              <span>{t(isLoadingDemo ? "fillingDemo" : "fillDemoBtn")}</span>
-            </button>
 
             <button
               type="button"

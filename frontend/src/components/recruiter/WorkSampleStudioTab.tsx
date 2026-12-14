@@ -1,6 +1,5 @@
 "use client";
 
-import { playSound } from "@/lib/feedback";
 
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -163,13 +162,6 @@ export default function WorkSampleStudioTab({
     session.status === "in_progress" ||
     session.status === "completed";
 
-  const [previewLangBySlot, setPreviewLangBySlot] = useState<
-    Record<number, SupportedLang>
-  >({
-    0: language,
-    1: language,
-    2: language,
-  });
 
   const [selectedRegenFormat, setSelectedRegenFormat] = useState<
     Record<number, TaskFormat>
@@ -186,13 +178,6 @@ export default function WorkSampleStudioTab({
     Math.max(1, Math.min(3, session.work_samples.length || 3))
   );
 
-  useEffect(() => {
-    setPreviewLangBySlot({
-      0: language,
-      1: language,
-      2: language,
-    });
-  }, [language]);
 
   useEffect(() => {
     const nextMap: Record<number, TaskFormat> = {
@@ -312,7 +297,6 @@ export default function WorkSampleStudioTab({
       );
       await onSessionUpdated();
     } catch (err) {
-      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errAudit"));
     } finally {
       setIsGeneratingAll(false);
@@ -333,7 +317,6 @@ export default function WorkSampleStudioTab({
       setVisibleSlotCount(Math.max(1, Math.min(3, res.work_samples.length)));
       await onSessionUpdated();
     } catch (err) {
-      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errAudit"));
     } finally {
       setIsGeneratingMore(false);
@@ -347,14 +330,12 @@ export default function WorkSampleStudioTab({
 
     const remaining = MAX_ATTACHMENTS_PER_SAMPLE - editAttachments.length;
     if (remaining <= 0) {
-      playSound("error");
       setAttachmentError(t("attachmentsMaxReached"));
       return;
     }
 
     const toUpload = files.slice(0, remaining);
     if (files.length > remaining) {
-      playSound("error");
       setAttachmentError(t("attachmentsMaxReached"));
     }
 
@@ -369,7 +350,6 @@ export default function WorkSampleStudioTab({
         setEditAttachments((prev) => [...prev, uploaded]);
       }
     } catch (err) {
-      playSound("error");
       setAttachmentError(
         err instanceof Error ? err.message : t("errValidation")
       );
@@ -409,7 +389,6 @@ export default function WorkSampleStudioTab({
       setVisibleSlotCount(Math.max(1, Math.min(3, res.work_samples.length)));
       await onSessionUpdated();
     } catch (err) {
-      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errValidation"));
     } finally {
       setRemovingSlot(null);
@@ -427,7 +406,6 @@ export default function WorkSampleStudioTab({
       });
       await onSessionUpdated();
     } catch (err) {
-      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errAudit"));
     } finally {
       setRegeneratingSlot(null);
@@ -443,7 +421,6 @@ export default function WorkSampleStudioTab({
       });
       await onSessionUpdated();
     } catch (err) {
-      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errValidation"));
     } finally {
       setTogglingSlot(null);
@@ -592,7 +569,6 @@ export default function WorkSampleStudioTab({
     const finalEnScenario = editEn.scenario.trim() || editZh.scenario.trim();
 
     if (!finalZhTitle || !finalZhScenario) {
-      playSound("error");
       setErrorMsg(t("errValidation"));
       return;
     }
@@ -739,7 +715,6 @@ export default function WorkSampleStudioTab({
       setEditingSlot(null);
       await onSessionUpdated();
     } catch (err) {
-      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errValidation"));
     } finally {
       setIsSavingCustom(false);
@@ -753,7 +728,6 @@ export default function WorkSampleStudioTab({
       await publishSession(session.session_id);
       await onSessionUpdated();
     } catch (err) {
-      playSound("error");
       setErrorMsg(err instanceof Error ? err.message : t("errValidation"));
     } finally {
       setIsPublishing(false);
@@ -763,11 +737,10 @@ export default function WorkSampleStudioTab({
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(candidateFullUrl);
-      playSound("success");
       setCopiedLink(true);
       window.setTimeout(() => setCopiedLink(false), 1800);
     } catch {
-      playSound("error");
+      // Clipboard access can be unavailable in this browser.
     }
   };
 
@@ -990,7 +963,6 @@ export default function WorkSampleStudioTab({
       >
         {visibleSlots.map((slotIndex) => {
           const sample = samplesBySlot.get(slotIndex);
-          const previewLang = previewLangBySlot[slotIndex] || language;
           const isSlotRegenerating = regeneratingSlot === slotIndex;
           const isSlotRemoving = removingSlot === slotIndex;
           const canRemoveThisSlot =
@@ -1087,7 +1059,7 @@ export default function WorkSampleStudioTab({
             );
           }
 
-          const content = previewLang === "en" ? sample.en : sample.zh;
+          const content = language === "en" ? sample.en : sample.zh;
           const fmt = sample.task_format || "structured_qa";
           const isCandidateCompletedThis =
             session.status === "completed" &&
@@ -1165,45 +1137,11 @@ export default function WorkSampleStudioTab({
                 </div>
               </div>
 
-              {/* Bilingual Prompt Preview Toggle */}
+              {/* Prompt summary */}
               <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] bg-[#F8F9FB] px-4 py-2 dark:border-[#2A333E] dark:bg-[#1A2027]">
                 <span className="break-words text-xs font-medium text-[#6B7280] dark:text-[#9AA5B1]">
                   {content.topic_tag || content.summary || t("timeLimitTag")}
                 </span>
-                <div className="inline-flex shrink-0 rounded border border-[#E5E7EB] bg-white p-0.5 text-xs dark:border-[#2A333E] dark:bg-[#0F141A]">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPreviewLangBySlot((prev) => ({
-                        ...prev,
-                        [slotIndex]: "zh",
-                      }))
-                    }
-                    className={`rounded px-2 py-0.5 font-medium ${
-                      previewLang === "zh"
-                        ? "bg-[#426EFF] text-white"
-                        : "text-[#6B7280] dark:text-[#9AA5B1]"
-                    }`}
-                  >
-                    {t("previewLangZh")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPreviewLangBySlot((prev) => ({
-                        ...prev,
-                        [slotIndex]: "en",
-                      }))
-                    }
-                    className={`rounded px-2 py-0.5 font-medium ${
-                      previewLang === "en"
-                        ? "bg-[#426EFF] text-white"
-                        : "text-[#6B7280] dark:text-[#9AA5B1]"
-                    }`}
-                  >
-                    {t("previewLangEn")}
-                  </button>
-                </div>
               </div>
 
               {/* Card Content */}

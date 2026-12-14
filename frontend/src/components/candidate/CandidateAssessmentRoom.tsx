@@ -1,6 +1,5 @@
 "use client";
 
-import { prepareSound, playSound } from "@/lib/feedback";
 
 import React, {
   useCallback,
@@ -1124,7 +1123,6 @@ export default function CandidateAssessmentRoom({
           status: "completed",
           target_role: activeSession.target_role,
         });
-        playSound("submitted");
       } catch (err) {
         const msg = err instanceof Error ? err.message : t("errNetwork");
         if (
@@ -1212,7 +1210,6 @@ export default function CandidateAssessmentRoom({
     if (cameraStatus !== "ready" || !cameraStreamRef.current) return;
     // Invoke fullscreen synchronously as a direct user gesture before awaiting /begin
     requestBrowserFullscreenSync();
-    prepareSound();
     setActionError(null);
     setIsBeginning(true);
     try {

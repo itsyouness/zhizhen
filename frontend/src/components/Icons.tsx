@@ -79,5 +79,3 @@ export const SkipForward = icon("skip", "M3 4l10 6-10 6ZM17 4v12");
 export const Sun = icon("sun", "M10 6a4 4 0 1 0 0 8 4 4 0 1 0 0-8ZM10 1v2m0 14v2M1 10h2m14 0h2M3.6 3.6 5 5m10 10 1.4 1.4m0-12.8L15 5M5 15l-1.4 1.4");
 export const Moon = icon("moon", "M9 2a8 8 0 1 0 9 9A7.5 7.5 0 0 1 9 2Z");
 export const MoonStar = icon("night", "M8 2.5A8 8 0 1 0 17.5 12Q7 13 8 2.5ZM14.5 2v5M12 4.5h5");
-export const Sound = icon("audio", "M2 7h3l5-4v14l-5-4H2ZM13.3 7a5 5 0 0 1 0 6m2.5-9a9 9 0 0 1 0 12");
-export const Muted = icon("mute", "M2 7h3l5-4v14l-5-4H2ZM13.5 8l5 5m0-5-5 5");

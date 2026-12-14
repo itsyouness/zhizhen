@@ -4,8 +4,6 @@
 export type BilingualPair = readonly [string, string];
 
 export const messages = {
-  interfaceSound: ["界面提示音", "Interface sounds"],
-  submissionSound: ["提交成功提示音", "Submission confirmation sound"],
   sessionOverview: ["候选人概览", "Candidate overview"],
   riskLow: ["低风险", "Low Risk"],
   riskMedium: ["中风险", "Medium Risk"],
