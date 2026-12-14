@@ -177,6 +177,7 @@ export default function WorkSampleStudioTab({
   const [generateCount, setGenerateCount] = useState<number>(() =>
     Math.max(1, Math.min(3, session.work_samples.length || 3))
   );
+  const [customPrompt, setCustomPrompt] = useState("");
 
 
   useEffect(() => {
@@ -291,6 +292,7 @@ export default function WorkSampleStudioTab({
       const res = await generateWorkSamples(session.session_id, {
         lang: language,
         count: generateCount,
+        custom_prompt: customPrompt.trim() || undefined,
       });
       setVisibleSlotCount(
         Math.max(1, Math.min(3, res.work_samples.length || generateCount))
@@ -313,6 +315,7 @@ export default function WorkSampleStudioTab({
         lang: language,
         count: targetCount,
         preserve_existing: true,
+        custom_prompt: customPrompt.trim() || undefined,
       });
       setVisibleSlotCount(Math.max(1, Math.min(3, res.work_samples.length)));
       await onSessionUpdated();
@@ -403,6 +406,7 @@ export default function WorkSampleStudioTab({
         slot_index: slotIndex,
         task_format: selectedRegenFormat[slotIndex],
         lang: language,
+        custom_prompt: customPrompt.trim() || undefined,
       });
       await onSessionUpdated();
     } catch (err) {
@@ -762,6 +766,29 @@ export default function WorkSampleStudioTab({
             {t("studioDesc")}
           </p>
         </div>
+
+        {!isLocked && (
+          <div className="border-t border-[#E5E7EB] pt-3.5 dark:border-[#2A333E]">
+            <label
+              htmlFor="custom-prompt"
+              className="text-xs font-semibold text-[#1F2937] dark:text-[#F3F4F6]"
+            >
+              {t("customPromptLabel")}
+            </label>
+            <textarea
+              id="custom-prompt"
+              value={customPrompt}
+              onChange={(e) => setCustomPrompt(e.target.value)}
+              placeholder={t("customPromptPlaceholder")}
+              rows={3}
+              maxLength={2000}
+              className="mt-1.5 w-full resize-y rounded-[6px] border border-[#E5E7EB] bg-[#F8F9FB] px-3 py-2 text-sm leading-relaxed text-[#1F2937] placeholder:text-[#9AA5B1] dark:border-[#2A333E] dark:bg-[#0F141A] dark:text-[#F3F4F6]"
+            />
+            <p className="mt-1 text-xs text-[#6B7280] dark:text-[#9AA5B1]">
+              {t("customPromptHint")}
+            </p>
+          </div>
+        )}
 
         {!isLocked && (
           <div className="flex flex-wrap items-center gap-2.5 border-t border-[#E5E7EB] pt-3.5 dark:border-[#2A333E]">

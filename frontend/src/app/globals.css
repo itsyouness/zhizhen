@@ -658,4 +658,21 @@
   .zp-final-report tr { break-inside: avoid; }
   .zp-transcript { white-space: pre-wrap; overflow-wrap: anywhere; max-height: none; font: 11px/1.6 Arial, "Microsoft YaHei", sans-serif; }
   .zp-dimension-row { padding-block: 2mm; break-inside: avoid; }
+  /* Force a readable light palette: dark-mode near-white text (incl. the
+     logo wordmark) must not print white-on-white. */
+  .zp-final-report, .zp-final-report * {
+    color: #1f2937 !important;
+    border-color: #d1d5db !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .zp-final-report :is(section, div, article, li, span, p, h1, h2, h3, h4) {
+    background-color: transparent !important;
+  }
+  .zp-final-report .print-card, .zp-final-report .zp-card {
+    background-color: #ffffff !important;
+  }
+  .zp-final-report .zp-wordmark span { color: #20293c !important; }
+  .zp-final-report a { color: #2b54d6 !important; }
+  .zp-final-report img { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

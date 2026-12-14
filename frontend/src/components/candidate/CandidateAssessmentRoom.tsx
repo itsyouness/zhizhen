@@ -44,6 +44,7 @@ import {
   VideoOff,
   X,
 } from "@/components/Icons";
+import qrcode from "qrcode-generator";
 import CandidateCameraOverlay from "@/components/CandidateCameraOverlay";
 import CandidateChoicePanel from "@/components/candidate/CandidateChoicePanel";
 import PortalHeader from "@/components/PortalHeader";
@@ -54,12 +55,17 @@ import type { MessageKey } from "@/lib/messages";
 import { useTheme } from "@/lib/theme";
 import {
   beginCandidateAssessment,
+  createPhoneCameraRoom,
   fetchCandidateSession,
+  getPhoneCameraFrame,
+  getPhoneCameraState,
+  postPhoneCameraSignal,
   getCandidateAttachmentUrl,
   nextCandidateSample,
   startCandidateAnswering,
   submitCandidateAssessment,
   uploadCandidateRecording,
+  getPhoneCameraAudio,
 } from "@/lib/api";
 import type {
   AttachmentKind,
@@ -338,6 +344,8 @@ function isHighSeverityCandidateEvent(evType: TelemetryEventType): boolean {
 }
 
 const PREFERRED_RECORDING_MIME_TYPES = [
+  "video/webm;codecs=vp9,opus",
+  "video/webm;codecs=vp8,opus",
   "video/webm;codecs=vp9",
   "video/webm;codecs=vp8",
   "video/webm",
@@ -586,6 +594,15 @@ export default function CandidateAssessmentRoom({
   const [cameraErrorKey, setCameraErrorKey] = useState<MessageKey | null>(null);
   const [cameraDisconnected, setCameraDisconnected] = useState(false);
   const [isRecordingVideo, setIsRecordingVideo] = useState(false);
+  // Phone-as-camera QR fallback: only offered when no camera is detected.
+  const [noCameraDetected, setNoCameraDetected] = useState(false);
+  const [phoneQrSvg, setPhoneQrSvg] = useState<string | null>(null);
+  const [phoneCameraStatus, setPhoneCameraStatus] = useState<
+    "idle" | "waiting" | "connected" | "failed"
+  >("idle");
+  const phonePcRef = useRef<RTCPeerConnection | null>(null);
+  const phonePollRef = useRef<number | null>(null);
+  const phoneRelayRef = useRef<number | null>(null);
 
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const lobbyVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -623,6 +640,16 @@ export default function CandidateAssessmentRoom({
 
   // Camera stream lifecycle & MediaRecorder helpers
   const stopCameraTracks = useCallback(() => {
+    if (phonePollRef.current !== null) {
+      window.clearInterval(phonePollRef.current);
+      phonePollRef.current = null;
+    }
+    phonePcRef.current?.close();
+    phonePcRef.current = null;
+    if (phoneRelayRef.current !== null) {
+      window.clearInterval(phoneRelayRef.current);
+      phoneRelayRef.current = null;
+    }
     const stream = cameraStreamRef.current;
     if (stream) {
       stream.getTracks().forEach((track) => {
@@ -673,6 +700,7 @@ export default function CandidateAssessmentRoom({
       recorder = new MediaRecorder(stream, {
         mimeType: chosenMime,
         videoBitsPerSecond: 300_000,
+        audioBitsPerSecond: 64_000,
       });
     } catch {
       try {
@@ -783,14 +811,39 @@ export default function CandidateAssessmentRoom({
 
     setCameraStatus("checking");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          width: { ideal: 640 },
-          height: { ideal: 360 },
-          frameRate: { ideal: 15, max: 20 },
-        },
-        audio: false,
-      });
+      const videoConstraints = {
+        width: { ideal: 640 },
+        height: { ideal: 360 },
+        frameRate: { ideal: 15, max: 20 },
+      };
+      let stream: MediaStream;
+      try {
+        // Camera + microphone, so the recruiter recording has sound.
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: videoConstraints,
+          audio: { echoCancellation: true, noiseSuppression: true },
+        });
+      } catch (micErr) {
+        const micErrName =
+          micErr instanceof DOMException || micErr instanceof Error
+            ? micErr.name
+            : "";
+        if (micErrName === "NotFoundError" || micErrName === "OverconstrainedError") {
+          // No microphone: fall back to camera only. A denied camera
+          // permission is rethrown so the existing error + QR logic runs.
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: videoConstraints,
+            audio: false,
+          });
+        } else {
+          // Permission denied could be mic-only; try camera alone, and if
+          // that also fails the outer catch reports the camera error.
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: videoConstraints,
+            audio: false,
+          });
+        }
+      }
 
       // Replace any previous stream cleanly
       if (cameraStreamRef.current && cameraStreamRef.current !== stream) {
@@ -798,6 +851,7 @@ export default function CandidateAssessmentRoom({
       }
       cameraStreamRef.current = stream;
       setCameraStream(stream);
+      setNoCameraDetected(false);
       setCameraStatus("ready");
       setCameraDisconnected(false);
     } catch (err) {
@@ -811,6 +865,7 @@ export default function CandidateAssessmentRoom({
         errName === "DevicesNotFoundError"
       ) {
         setCameraErrorKey("cameraErrNotFound");
+        setNoCameraDetected(true);
       } else if (
         errName === "NotReadableError" ||
         errName === "TrackStartError"
@@ -821,6 +876,265 @@ export default function CandidateAssessmentRoom({
       }
     }
   }, []);
+
+  // Detect whether this computer has any camera at all. The phone QR
+  // fallback is offered only when none is detected (not on permission
+  // denial or a camera busy in another app).
+  useEffect(() => {
+    if (session?.status !== "published") return;
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    let cancelled = false;
+    navigator.mediaDevices
+      .enumerateDevices()
+      .then((devices) => {
+        if (cancelled) return;
+        const hasCamera = devices.some((d) => d.kind === "videoinput");
+        setNoCameraDetected(!hasCamera);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.status]);
+
+  const startPhoneCameraRoom = useCallback(async () => {
+    setPhoneCameraStatus("waiting");
+    setPhoneQrSvg(null);
+    try {
+      const room = await createPhoneCameraRoom(sessionId);
+      const joinUrl = `${window.location.origin}/phone-camera/${encodeURIComponent(
+        sessionId
+      )}?room=${encodeURIComponent(room.room_id)}&token=${encodeURIComponent(room.token)}`;
+      const qr = qrcode(0, "M");
+      qr.addData(joinUrl);
+      qr.make();
+      setPhoneQrSvg(qr.createSvgTag({ cellSize: 5, margin: 8, scalable: true }));
+
+      phonePcRef.current?.close();
+      if (phonePollRef.current !== null) {
+        window.clearInterval(phonePollRef.current);
+        phonePollRef.current = null;
+      }
+      const pc = new RTCPeerConnection({
+        iceServers: [
+          { urls: "stun:stun.cloudflare.com:3478" },
+          { urls: "stun:stun.l.google.com:19302" },
+        ],
+      });
+      phonePcRef.current = pc;
+      pc.addTransceiver("video", { direction: "recvonly" });
+      pc.addTransceiver("audio", { direction: "recvonly" });
+      pc.ontrack = (event) => {
+        const stream = event.streams[0] ?? new MediaStream([event.track]);
+        const markReady = () => {
+          cameraStreamRef.current = stream;
+          setCameraStream(stream);
+          setCameraStatus("ready");
+          setCameraDisconnected(false);
+          setPhoneCameraStatus("connected");
+        };
+        // ontrack fires before media actually flows; only mark the camera
+        // ready once frames arrive (track unmutes).
+        if (event.track.kind !== "video") {
+          // Audio track: make sure it is part of the recorded stream.
+          if (cameraStreamRef.current && !cameraStreamRef.current.getAudioTracks().includes(event.track)) {
+            cameraStreamRef.current.addTrack(event.track);
+          }
+          return;
+        }
+        if (!event.track.muted) {
+          markReady();
+        } else {
+          event.track.onunmute = markReady;
+        }
+      };
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          void postPhoneCameraSignal(room.room_id, room.token, {
+            kind: "ice",
+            role: "desktop",
+            candidate: event.candidate.toJSON(),
+          }).catch(() => undefined);
+        }
+      };
+      // Frame-relay fallback: if WebRTC cannot connect (Wi-Fi client
+      // isolation, VPN, blocked UDP), the phone posts JPEG frames through
+      // the backend and we turn them into a canvas stream here.
+      let relayStarted = false;
+      const startRelay = () => {
+        if (relayStarted || cameraStreamRef.current) return;
+        relayStarted = true;
+        void postPhoneCameraSignal(room.room_id, room.token, {
+          kind: "mode",
+          mode: "relay",
+        }).catch(() => undefined);
+        const canvas = document.createElement("canvas");
+        canvas.width = 640;
+        canvas.height = 360;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          setPhoneCameraStatus("failed");
+          return;
+        }
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const canvasStream = canvas.captureStream(10);
+        // Mix relayed phone-mic PCM into the recording stream (not speakers).
+        let stream: MediaStream = canvasStream;
+        let audioCtx: AudioContext | null = null;
+        let audioDest: MediaStreamAudioDestinationNode | null = null;
+        let nextAudioAt = 0;
+        let audioSeq = 0;
+        try {
+          const AudioCtx =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext: typeof AudioContext })
+              .webkitAudioContext;
+          audioCtx = new AudioCtx();
+          void audioCtx.resume().catch(() => undefined);
+          audioDest = audioCtx.createMediaStreamDestination();
+          stream = new MediaStream([
+            ...canvasStream.getVideoTracks(),
+            ...audioDest.stream.getAudioTracks(),
+          ]);
+        } catch {
+          audioCtx = null;
+        }
+        const pullAudio = async () => {
+          if (!audioCtx || !audioDest) return;
+          try {
+            const chunk = await getPhoneCameraAudio(
+              room.room_id,
+              room.token,
+              audioSeq
+            );
+            if (!chunk) return;
+            audioSeq = chunk.seq;
+            const pcm = new Int16Array(chunk.pcm);
+            if (pcm.length === 0) return;
+            const buffer = audioCtx.createBuffer(1, pcm.length, 16000);
+            const channel = buffer.getChannelData(0);
+            for (let i = 0; i < pcm.length; i++) channel[i] = pcm[i] / 32768;
+            const source = audioCtx.createBufferSource();
+            source.buffer = buffer;
+            source.connect(audioDest);
+            const startAt = Math.max(audioCtx.currentTime + 0.05, nextAudioAt);
+            source.start(startAt);
+            nextAudioAt = startAt + buffer.duration;
+          } catch {
+            // Keep polling; audio is best-effort.
+          }
+        };
+        window.setInterval(() => void pullAudio(), 500);
+        let ready = false;
+        let lastFrameAt = -1;
+        let lastFreshAt = Date.now();
+        let staleReported = false;
+        const pullFrame = async () => {
+          try {
+            const frame = await getPhoneCameraFrame(room.room_id, room.token);
+            if (frame && (frame.frameAt === 0 || frame.frameAt !== lastFrameAt)) {
+              lastFrameAt = frame.frameAt;
+              lastFreshAt = Date.now();
+              const bitmap = await createImageBitmap(frame.blob);
+              ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+              bitmap.close();
+              if (!ready) {
+                ready = true;
+                cameraStreamRef.current = stream;
+                setCameraStream(stream);
+                setCameraStatus("ready");
+                setPhoneCameraStatus("connected");
+              }
+              if (staleReported) {
+                staleReported = false;
+                setCameraDisconnected(false);
+              }
+            }
+            // Watchdog: phone closed/locked/tab switched stops the frames.
+            // Surface it like a camera disconnect so it reaches the
+            // recruiter's integrity report, instead of a frozen preview.
+            if (
+              ready &&
+              !staleReported &&
+              Date.now() - lastFreshAt > 5000
+            ) {
+              staleReported = true;
+              setCameraDisconnected(true);
+              proctoring.reportCameraDisconnected(
+                "Phone camera stopped sending frames (phone closed, locked, or tab switched)"
+              );
+            }
+          } catch {
+            // Keep polling for the next frame.
+          }
+        };
+        phoneRelayRef.current = window.setInterval(
+          () => void pullFrame(),
+          200
+        );
+      };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "failed") {
+          startRelay();
+        }
+      };
+      // WebRTC gets 12 seconds after the phone answers; then relay.
+      window.setTimeout(() => {
+        if (!cameraStreamRef.current) startRelay();
+      }, 30000);
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await postPhoneCameraSignal(room.room_id, room.token, {
+        kind: "offer",
+        sdp: { type: offer.type, sdp: offer.sdp },
+      });
+
+      let answered = false;
+      let appliedIce = 0;
+      const poll = async () => {
+        try {
+          const state = await getPhoneCameraState(room.room_id, room.token);
+          if (!answered && state.answer) {
+            await pc.setRemoteDescription(state.answer);
+            answered = true;
+            window.setTimeout(() => {
+              if (!cameraStreamRef.current) startRelay();
+            }, 12000);
+          }
+          if (answered) {
+            for (const candidate of state.ice_phone.slice(appliedIce)) {
+              await pc.addIceCandidate(candidate).catch(() => undefined);
+            }
+            appliedIce = state.ice_phone.length;
+          }
+        } catch {
+          // Keep polling; the room token stays valid for an hour.
+        }
+      };
+      phonePollRef.current = window.setInterval(() => void poll(), 1500);
+    } catch {
+      setPhoneCameraStatus("failed");
+    }
+  }, [sessionId, proctoring]);
+
+  // Auto-open the QR room as soon as we know there is no local camera.
+  useEffect(() => {
+    if (
+      session?.status === "published" &&
+      noCameraDetected &&
+      cameraStatus !== "ready" &&
+      phoneCameraStatus === "idle"
+    ) {
+      void startPhoneCameraRoom();
+    }
+  }, [
+    session?.status,
+    noCameraDetected,
+    cameraStatus,
+    phoneCameraStatus,
+    startPhoneCameraRoom,
+  ]);
 
   const handleCameraTrackDisconnected = useCallback(
     (reason: string) => {
@@ -1521,6 +1835,54 @@ export default function CandidateAssessmentRoom({
                     )}
                   </div>
 
+                  {/* Phone-as-camera QR fallback: only when no camera detected */}
+                  {noCameraDetected && cameraStatus !== "ready" && (
+                    <div
+                      data-testid="phone-camera-qr"
+                      className="mt-4 flex flex-col items-start gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-[#263145] dark:bg-[#0F141A] sm:flex-row"
+                    >
+                      {phoneQrSvg ? (
+                        <div
+                          aria-label={t("phoneCameraTitle")}
+                          className="h-44 w-44 shrink-0 rounded-md bg-white p-1 [&>svg]:h-full [&>svg]:w-full"
+                          dangerouslySetInnerHTML={{ __html: phoneQrSvg }}
+                        />
+                      ) : (
+                        <div className="flex h-44 w-44 shrink-0 items-center justify-center rounded-md bg-white">
+                          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <h3 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">
+                          {t("phoneCameraTitle")}
+                        </h3>
+                        <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                          {t("phoneCameraDesc")}
+                        </p>
+                        {phoneCameraStatus === "waiting" && (
+                          <p className="mt-3 inline-flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <span>{t("phoneCameraWaiting")}</span>
+                          </p>
+                        )}
+                        {phoneCameraStatus === "failed" && (
+                          <div className="mt-3">
+                            <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+                              {t("phoneCameraFailed")}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => void startPhoneCameraRoom()}
+                              className="zp-secondary mt-2"
+                            >
+                              <span>{t("phoneCameraRetryBtn")}</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Compact Live Mirrored Lobby Preview */}
                   {cameraStatus === "ready" && cameraStream && (
                     <div className="relative h-24 w-40 shrink-0 overflow-hidden rounded-lg border border-emerald-400/70 bg-slate-950 shadow-sm">
@@ -1559,7 +1921,7 @@ export default function CandidateAssessmentRoom({
                 <button
                   type="button"
                   onClick={() => void handleBeginFromLobby()}
-                  disabled={isBeginning || cameraStatus !== "ready"}
+                  disabled={isBeginning || cameraStatus !== "ready" || cameraDisconnected}
                   data-testid="begin-assessment-btn"
                   className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#426EFF] px-7 text-[15px] font-medium text-white shadow-sm transition-colors hover:bg-[#3158D9] disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
                 >

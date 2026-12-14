@@ -8,12 +8,14 @@ import mimetypes
 import os
 from pathlib import Path as FilePath
 import re
+import secrets
+import time
 from typing import Optional, Union
 import uuid
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Path, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import ValidationError
 
 from backend.config import CORS_ORIGINS, is_deepseek_configured
@@ -94,10 +96,45 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Frame-At", "X-Audio-Seq"],
 )
+
+# Railway mounts an initially empty volume at /app/backend/data, which hides
+# the directories created in the image. Recreate them at startup so session,
+# recording, and attachment writes never fail with FileNotFoundError.
+session_store.file_path.parent.mkdir(parents=True, exist_ok=True)
+session_store.recordings_dir.mkdir(parents=True, exist_ok=True)
+session_store.attachments_dir.mkdir(parents=True, exist_ok=True)
 
 # Legacy in-memory cache preserved for standalone /api/audit -> /api/evaluate-task callers
 AUDIT_SESSIONS: dict[str, AuditResponse] = {}
+
+# Phone-as-camera WebRTC signaling rooms (ephemeral, in-memory only).
+# A candidate whose computer has no camera scans a QR code with their phone;
+# the phone streams its camera to the assessment page over WebRTC. Only the
+# offer/answer/ICE handshake passes through here -- never video. Rooms expire
+# after one hour and require the random token embedded in the QR link.
+PHONE_CAMERA_ROOMS: dict[str, dict] = {}
+PHONE_CAMERA_ROOM_TTL_SEC = 3600
+
+
+def _prune_phone_camera_rooms() -> None:
+    now = time.time()
+    expired = [
+        room_id
+        for room_id, room in PHONE_CAMERA_ROOMS.items()
+        if now - room["created_at"] > PHONE_CAMERA_ROOM_TTL_SEC
+    ]
+    for room_id in expired:
+        PHONE_CAMERA_ROOMS.pop(room_id, None)
+
+
+def _require_phone_camera_room(room_id: str, token: str) -> dict:
+    _prune_phone_camera_rooms()
+    room = PHONE_CAMERA_ROOMS.get(room_id)
+    if room is None or not token or not secrets.compare_digest(room["token"], token):
+        raise HTTPException(status_code=404, detail="Phone camera link expired or invalid.")
+    return room
 
 LOCKED_STATUSES = ("published", "reading", "answering", "in_progress", "completed")
 
@@ -355,6 +392,7 @@ async def generate_session_work_samples(
         count=count,
         preserve_existing=preserve_existing,
         slot_indices=slot_indices,
+        custom_prompt=(payload.custom_prompt if payload else None),
     )
 
     saved = session_store.save_session(
@@ -729,6 +767,161 @@ async def publish_session_work_samples(session_id: str) -> PublishSessionRespons
         candidate_url=f"/assess/{saved.session_id}",
         status="published",
         total_samples=total_n,
+    )
+
+
+
+# ============================================================================
+# Phone-as-Camera Signaling (QR fallback when no camera is detected)
+# ============================================================================
+
+
+@app.post("/api/sessions/{session_id}/phone-camera/rooms")
+async def create_phone_camera_room(session_id: str) -> dict:
+    session = _require_session(session_id)
+    if session.status not in ("published", "reading", "answering", "in_progress"):
+        raise HTTPException(
+            status_code=403,
+            detail=_err(
+                session.lang,
+                "该测评尚未开放。",
+                "This assessment is not yet open.",
+            ),
+        )
+    _prune_phone_camera_rooms()
+    room_id = uuid.uuid4().hex[:16]
+    token = secrets.token_urlsafe(24)
+    PHONE_CAMERA_ROOMS[room_id] = {
+        "session_id": session_id,
+        "token": token,
+        "created_at": time.time(),
+        "offer": None,
+        "answer": None,
+        "ice_desktop": [],
+        "ice_phone": [],
+        "mode": "webrtc",
+        "frame": None,
+        "frame_at": 0.0,
+        "audio_chunks": [],  # list[(seq, pcm_bytes)] 16kHz mono int16
+        "audio_seq": 0,
+    }
+    return {"room_id": room_id, "token": token, "expires_in_sec": PHONE_CAMERA_ROOM_TTL_SEC}
+
+
+@app.get("/api/phone-camera/{room_id}/state")
+async def get_phone_camera_state(room_id: str, token: str = Query(default="")) -> dict:
+    room = _require_phone_camera_room(room_id, token)
+    return {
+        "offer": room["offer"],
+        "answer": room["answer"],
+        "ice_desktop": room["ice_desktop"],
+        "ice_phone": room["ice_phone"],
+        "mode": room.get("mode", "webrtc"),
+    }
+
+
+@app.post("/api/phone-camera/{room_id}/signal")
+async def post_phone_camera_signal(
+    room_id: str,
+    payload: dict = Body(...),
+    token: str = Query(default=""),
+) -> dict:
+    room = _require_phone_camera_room(room_id, token)
+    kind = str(payload.get("kind") or "")
+    if kind in ("offer", "answer"):
+        sdp = payload.get("sdp")
+        if not isinstance(sdp, dict) or len(json.dumps(sdp)) > 100_000:
+            raise HTTPException(status_code=400, detail="Invalid session description.")
+        room[kind] = sdp
+    elif kind == "ice":
+        role = str(payload.get("role") or "")
+        candidate = payload.get("candidate")
+        if role not in ("desktop", "phone") or not isinstance(candidate, dict):
+            raise HTTPException(status_code=400, detail="Invalid ICE candidate.")
+        bucket = room[f"ice_{role}"]
+        if len(bucket) < 100:
+            bucket.append(candidate)
+    elif kind == "mode":
+        mode = str(payload.get("mode") or "")
+        if mode not in ("webrtc", "relay"):
+            raise HTTPException(status_code=400, detail="Unknown mode.")
+        room["mode"] = mode
+    else:
+        raise HTTPException(status_code=400, detail="Unknown signal kind.")
+    return {"ok": True}
+
+
+# Frame-relay fallback: when WebRTC cannot connect (Wi-Fi client isolation,
+# VPN, blocked UDP), the phone posts JPEG frames and the computer polls the
+# latest one. Lower frame rate than WebRTC, but works on any network.
+@app.post("/api/phone-camera/{room_id}/frame")
+async def post_phone_camera_frame(
+    room_id: str,
+    request: Request,
+    token: str = Query(default=""),
+) -> dict:
+    room = _require_phone_camera_room(room_id, token)
+    body = await request.body()
+    if not body or len(body) > 600_000:
+        raise HTTPException(status_code=400, detail="Invalid frame.")
+    room["frame"] = body
+    room["frame_at"] = time.time()
+    return {"ok": True}
+
+
+@app.get("/api/phone-camera/{room_id}/frame")
+async def get_phone_camera_frame(
+    room_id: str,
+    token: str = Query(default=""),
+) -> Response:
+    room = _require_phone_camera_room(room_id, token)
+    frame = room.get("frame")
+    if not frame or time.time() - room.get("frame_at", 0.0) > 10:
+        return Response(status_code=204)
+    return Response(
+        content=frame,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "no-store", "X-Frame-At": str(room.get("frame_at", 0.0))},
+    )
+
+
+# Audio relay (same fallback path as frames): the phone posts raw 16kHz mono
+# int16 PCM batches; the computer polls new batches and mixes them into the
+# recording stream so the saved video has sound even without WebRTC.
+@app.post("/api/phone-camera/{room_id}/audio")
+async def post_phone_camera_audio(
+    room_id: str,
+    request: Request,
+    token: str = Query(default=""),
+) -> dict:
+    room = _require_phone_camera_room(room_id, token)
+    body = await request.body()
+    if not body or len(body) > 256_000:
+        raise HTTPException(status_code=400, detail="Invalid audio chunk.")
+    room["audio_seq"] = room.get("audio_seq", 0) + 1
+    chunks = room.setdefault("audio_chunks", [])
+    chunks.append((room["audio_seq"], body))
+    del chunks[:-40]
+    return {"ok": True, "seq": room["audio_seq"]}
+
+
+@app.get("/api/phone-camera/{room_id}/audio")
+async def get_phone_camera_audio(
+    room_id: str,
+    token: str = Query(default=""),
+    since: int = Query(default=0),
+) -> Response:
+    room = _require_phone_camera_room(room_id, token)
+    fresh = [data for seq, data in room.get("audio_chunks", []) if seq > since]
+    if not fresh:
+        return Response(status_code=204)
+    return Response(
+        content=b"".join(fresh),
+        media_type="application/octet-stream",
+        headers={
+            "Cache-Control": "no-store",
+            "X-Audio-Seq": str(room.get("audio_seq", 0)),
+        },
     )
 
 

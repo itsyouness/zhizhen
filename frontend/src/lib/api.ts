@@ -179,6 +179,7 @@ export async function generateWorkSamples(
     lang?: SupportedLang;
     count?: number;
     preserve_existing?: boolean;
+    custom_prompt?: string;
   }
 ): Promise<GenerateWorkSamplesResponse> {
   const res = await fetch(
@@ -491,4 +492,133 @@ export function getCandidateAttachmentUrl(
     sessionId
   )}/candidate/attachments/${encodeURIComponent(attachmentId)}`;
   return download ? `${base}?download=1` : base;
+}
+
+// ---------------------------------------------------------------------------
+// Phone-as-camera signaling (QR fallback when no camera is detected).
+// Only the WebRTC offer/answer/ICE handshake goes through the backend;
+// the video itself flows directly between phone and computer.
+// ---------------------------------------------------------------------------
+
+export interface PhoneCameraRoom {
+  room_id: string;
+  token: string;
+  expires_in_sec: number;
+}
+
+export interface PhoneCameraState {
+  offer: RTCSessionDescriptionInit | null;
+  answer: RTCSessionDescriptionInit | null;
+  ice_desktop: RTCIceCandidateInit[];
+  ice_phone: RTCIceCandidateInit[];
+  mode: "webrtc" | "relay";
+}
+
+export async function createPhoneCameraRoom(
+  sessionId: string
+): Promise<PhoneCameraRoom> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/sessions/${encodeURIComponent(sessionId)}/phone-camera/rooms`,
+    { method: "POST" }
+  );
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res));
+  }
+  return res.json();
+}
+
+export async function getPhoneCameraState(
+  roomId: string,
+  token: string
+): Promise<PhoneCameraState> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/phone-camera/${encodeURIComponent(roomId)}/state?token=${encodeURIComponent(token)}`
+  );
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res));
+  }
+  return res.json();
+}
+
+export async function postPhoneCameraSignal(
+  roomId: string,
+  token: string,
+  payload:
+    | { kind: "offer" | "answer"; sdp: RTCSessionDescriptionInit }
+    | { kind: "ice"; role: "desktop" | "phone"; candidate: RTCIceCandidateInit }
+    | { kind: "mode"; mode: "webrtc" | "relay" }
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/phone-camera/${encodeURIComponent(roomId)}/signal?token=${encodeURIComponent(token)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res));
+  }
+}
+
+export async function postPhoneCameraFrame(
+  roomId: string,
+  token: string,
+  frame: Blob
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/phone-camera/${encodeURIComponent(roomId)}/frame?token=${encodeURIComponent(token)}`,
+    { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: frame }
+  );
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res));
+  }
+}
+
+export async function getPhoneCameraFrame(
+  roomId: string,
+  token: string
+): Promise<{ blob: Blob; frameAt: number } | null> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/phone-camera/${encodeURIComponent(roomId)}/frame?token=${encodeURIComponent(token)}`,
+    { cache: "no-store" }
+  );
+  if (res.status === 204) return null;
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res));
+  }
+  return { blob: await res.blob(), frameAt: Number(res.headers.get("X-Frame-At") || 0) };
+}
+
+export async function postPhoneCameraAudio(
+  roomId: string,
+  token: string,
+  pcm: ArrayBuffer
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/phone-camera/${encodeURIComponent(roomId)}/audio?token=${encodeURIComponent(token)}`,
+    { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: pcm }
+  );
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res));
+  }
+}
+
+export async function getPhoneCameraAudio(
+  roomId: string,
+  token: string,
+  since: number
+): Promise<{ pcm: ArrayBuffer; seq: number } | null> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/phone-camera/${encodeURIComponent(roomId)}/audio?token=${encodeURIComponent(token)}&since=${since}`,
+    { cache: "no-store" }
+  );
+  if (res.status === 204) return null;
+  if (!res.ok) {
+    throw new Error(await parseErrorMessage(res));
+  }
+  return {
+    pcm: await res.arrayBuffer(),
+    seq: Number(res.headers.get("X-Audio-Seq") || since),
+  };
 }

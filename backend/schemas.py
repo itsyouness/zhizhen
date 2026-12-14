@@ -390,6 +390,9 @@ class GenerateWorkSamplesRequest(BaseModel):
     count: Optional[int] = Field(default=None, ge=1, le=3)
     # When True, keep existing work samples (e.g. recruiter-authored custom tasks) and AI-generate into empty slots
     preserve_existing: bool = False
+    # Optional recruiter instruction: describe the work sample to generate
+    # (topic, scenario, skills, difficulty). AI follows it as primary direction.
+    custom_prompt: Optional[str] = Field(default=None, max_length=2000)
 
 
 class GenerateWorkSamplesResponse(BaseModel):

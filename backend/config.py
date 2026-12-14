@@ -21,7 +21,11 @@ BACKEND_HOST: str = os.getenv("BACKEND_HOST", "127.0.0.1")
 BACKEND_PORT: int = int(os.getenv("BACKEND_PORT", "8000"))
 
 _raw_cors = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
-CORS_ORIGINS: list[str] = [origin.strip() for origin in _raw_cors.split(",") if origin.strip()]
+CORS_ORIGINS: list[str] = [
+    origin.strip().rstrip("/")
+    for origin in _raw_cors.split(",")
+    if origin.strip().rstrip("/")
+]
 
 MAX_UPLOAD_SIZE_BYTES: int = 10 * 1024 * 1024  # 10 MB
 ALLOWED_EXTENSIONS: set[str] = {".pdf", ".txt"}

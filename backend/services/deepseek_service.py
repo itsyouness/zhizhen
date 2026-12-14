@@ -1350,6 +1350,7 @@ async def generate_bilingual_work_samples(
     count: Optional[int] = None,
     preserve_existing: bool = False,
     slot_indices: Optional[list[Literal[0, 1, 2]]] = None,
+    custom_prompt: Optional[str] = None,
 ) -> list[WorkSample]:
     """
     Generate 1 to 3 distinct realistic day-1 bilingual (zh + en) work samples grounded primarily in the JD,
@@ -1366,6 +1367,18 @@ async def generate_bilingual_work_samples(
         "Write `evaluation_criteria` and `grading_notes` in concise English."
         if lang == "en"
         else "Write `evaluation_criteria` and `grading_notes` in Simplified Chinese (简体中文)."
+    )
+
+    recruiter_prompt = (custom_prompt or "").strip()
+    recruiter_prompt_section = (
+        "\n\n[Recruiter Instruction — Primary Direction]\n"
+        "The recruiter described the work sample they want below. Follow it as the "
+        "primary direction for topic, scenario, skills and difficulty, while still "
+        "obeying every format rule above and staying realistic for the target role. "
+        "If it conflicts with the JD, prefer the recruiter instruction.\n"
+        f"{recruiter_prompt}"
+        if recruiter_prompt
+        else ""
     )
 
     allowed_formats_note = (
